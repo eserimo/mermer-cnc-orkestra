@@ -1,0 +1,8 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store
+# uygulamanın çalışırken yazdığı stok / iş verisi
+veri/
+.claude/settings.local.json

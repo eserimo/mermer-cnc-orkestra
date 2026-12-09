@@ -1,0 +1,23 @@
+{
+  "proje": "Esma Hanım - Ayrancılar (ölçüden otomatik üretim)",
+  "not": "Sahadan gelen ölçüler. Sağ duvar gönyede değil (88.5°).",
+  "malzeme": {"ad": "Beyaz mermer 20 mm", "kalinlik": 20, "damar_kilit": false},
+  "kurallar": {"alin_yukseklik": 40, "supurgelik_yukseklik": 50, "max_parca_boy": 3200},
+  "tezgahlar": [
+    {"ad": "Ana duvar (eviye + ocak)", "boy": 3174, "derinlik": 616, "sag_aci": 88.5,
+     "supurgelik": ["arka"],
+     "bosluklar": [
+       {"tip": "eviye", "model": "blanco_legra_6s_15", "merkez_x": 1392},
+       {"tip": "ocak", "model": "ocak_60", "merkez_x": 2674}
+     ]},
+    {"ad": "Karşı duvar", "boy": 3600, "derinlik": 600, "supurgelik": ["arka", "sol"],
+     "bosluklar": [{"tip": "eviye", "model": "blanco_subline_500u", "merkez_x": 1800}]},
+    {"ad": "Ada", "boy": 1530, "derinlik": 740, "supurgelik": [],
+     "yan_paneller": [{"en": 740, "yukseklik": 900}, {"en": 740, "yukseklik": 900}]}
+  ],
+  "stok": {
+    "plaka": "3400x2000",
+    "artiklar": [{"id": "ARTIK-17", "w": 1600, "h": 800}],
+    "kusurlar": {"P1": [[2400, 1300, 250, 180]]}
+  }
+}

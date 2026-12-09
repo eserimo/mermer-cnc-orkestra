@@ -1,0 +1,1 @@
+{"version":"0.0.1","configurations":[{"name":"mermer-ai","runtimeExecutable":".venv/bin/python","runtimeArgs":["mermer_ai.py","--sunucu"],"port":8765,"env":{"MERMER_PORT":"8765"}}]}

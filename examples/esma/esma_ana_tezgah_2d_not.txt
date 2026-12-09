@@ -1,0 +1,6 @@
+Esma Hanım Ayrancılar - ana L tezgah
+(Leica çizgileri mimarın DWG'sindeki LEICA_3DDISTO_2D katmanından alındı; nokta numaraları sonradan verildi)
+alın kenarları: 1-2, 6-1
+alın 5 cm
+arka çıta 10 cm
+ön taşma 20

@@ -1,0 +1,158 @@
+<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><title>Mermer AI</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#f4f1ec;--panel:#fffdf9;--ink:#26231f;--mut:#756d63;--line:#e3dcd1;--acc:#8a5a2b;--acc2:#b9824c;--ok:#2f7d4f;--warn:#b7791f;--bad:#b83a32;--chip:#efe8dd}
+@media (prefers-color-scheme:dark){:root{--bg:#191816;--panel:#22201d;--ink:#ece7df;--mut:#a39a8e;--line:#37332e;--acc:#d9a46c;--acc2:#e9bd8c;--chip:#2d2a26;--ok:#5fbf86;--warn:#e0aa4f;--bad:#e5746b}}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink);height:100vh;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:14px;padding:12px 20px;border-bottom:1px solid var(--line);background:var(--panel)}
+header h1{font-size:17px;margin:0;letter-spacing:.2px}header .alt{color:var(--mut);font-size:12.5px}
+.pill{margin-left:auto;padding:4px 12px;border-radius:99px;font-size:12px;font-weight:600;background:var(--chip);color:var(--mut)}
+.pill.gonderildi{color:var(--ok)}.pill.calisiyor{color:var(--acc)}.pill.hazir{color:var(--ok)}.pill.onay_bekliyor{color:var(--warn)}.pill.hata{color:var(--bad)}
+.duzen{flex:1;display:grid;grid-template-columns:380px 1fr;min-height:0}
+aside{border-right:1px solid var(--line);overflow:auto;padding:16px;display:flex;flex-direction:column;gap:14px}
+main{overflow:auto;padding:16px 20px 40px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.kart{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+.kart h2{font-size:13px;text-transform:uppercase;letter-spacing:.6px;color:var(--mut);margin:0 0 10px;font-weight:600}
+textarea,input[type=text],input[type=number]{width:100%;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--bg);color:var(--ink);font:inherit}
+textarea{min-height:150px;resize:vertical;font-size:13px}
+label.k{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--mut);margin:8px 0}
+button{font:inherit;border:1px solid var(--line);background:var(--chip);color:var(--ink);border-radius:8px;padding:7px 12px;cursor:pointer}
+button.ana{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600;width:100%;padding:10px}
+button:disabled{opacity:.5;cursor:default}button.kucuk{padding:3px 8px;font-size:12px}
+.satir{display:flex;gap:8px;align-items:center}.satir>*{flex:1}
+.stok{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+.plk{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:6px}
+.plk img,.plk .bos{width:64px;height:38px;object-fit:cover;border-radius:4px;background:var(--chip)}
+.plk b{font-size:13px}.plk span{color:var(--mut);font-size:12px;display:block}.plk button{margin-left:auto}
+.boru{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.ajan{border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--panel);position:relative;min-height:92px}
+.ajan .ad{font-weight:600;font-size:13px;display:flex;align-items:center;gap:6px}
+.ajan .ad i{width:9px;height:9px;border-radius:50%;background:var(--line);display:inline-block}
+.ajan.aktif{border-color:var(--acc)}.ajan.aktif .ad i{background:var(--acc);animation:n 1s infinite}
+.ajan.bitti .ad i{background:var(--ok)}.ajan.sorun .ad i{background:var(--warn)}
+.ajan .ne{color:var(--mut);font-size:11.5px;margin-top:2px}.ajan .son{font-size:12px;margin-top:6px}
+@keyframes n{50%{opacity:.3}}
+.log{max-height:160px;overflow:auto;font:12px/1.5 ui-monospace,Menlo,monospace;color:var(--mut)}
+.log div b{color:var(--ink);font-weight:600}
+.kpi{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.kpi div{border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--panel)}
+.kpi b{display:block;font-size:21px;font-variant-numeric:tabular-nums}.kpi span{font-size:11.5px;color:var(--mut)}
+.sekme{display:flex;gap:4px;border-bottom:1px solid var(--line)}
+.sekme button{border:0;background:none;border-bottom:2px solid transparent;border-radius:0;color:var(--mut);padding:8px 12px}
+.sekme button.on{color:var(--ink);border-color:var(--acc);font-weight:600}
+.sorun{padding:8px 12px;border-radius:8px;margin:6px 0;border-left:3px solid var(--line);background:var(--chip);font-size:13px}
+.sorun.kritik{border-color:var(--bad)}.sorun.uyari{border-color:var(--warn)}.sorun small{color:var(--mut);display:block;font-size:11.5px}
+svg.slab{width:100%;height:auto;display:block;border-radius:6px}
+.plaka{fill:none;stroke:var(--mut);stroke-width:6}.parca{fill:var(--c);fill-opacity:.55;stroke:#2b2520;stroke-width:4}
+.artik{fill:none;stroke:#2e8b57;stroke-width:5;stroke-dasharray:24 14}.kusur{fill:#d33;fill-opacity:.55;stroke:#900;stroke-width:3}
+.plan .ek{stroke:#c0392b;stroke-width:14;stroke-dasharray:40 20}.plan .nokta{fill:#2f6fb5}.plan .nno{fill:#2f6fb5;font-weight:600;stroke:none}.plan text.alt{font-weight:500}
+svg.slab text{fill:#1b1815;text-anchor:middle;dominant-baseline:central;font-weight:700;paint-order:stroke;stroke:#fff8;stroke-width:6}
+table{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line)}th{color:var(--mut);font-weight:500}
+canvas{width:100%;height:460px;border-radius:10px;cursor:grab;touch-action:none;background:var(--chip)}
+.mut{color:var(--mut);font-size:12.5px}.gizli{display:none}
+@media (max-width:1200px){.duzen{grid-template-columns:320px 1fr}.boru{grid-template-columns:repeat(3,1fr)}.kpi{grid-template-columns:repeat(3,1fr)}}
+.ikili{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.hata{color:var(--bad);font-size:13px;margin-top:6px}
+a{color:var(--acc)}
+</style></head><body>
+<header><h1>Mermer AI</h1><span class="alt">Ölçüden CNC'ye ajan orkestrası</span><span class="pill" id="pill">Hazır bekliyor</span></header>
+<div class="duzen">
+<aside>
+ <div class="kart"><h2>1 · Yeni iş: ölçü</h2>
+  <textarea id="metin">Esma Hanım - Ayrancılar mutfak
+Ana duvar 317.4 x 61.6 cm, sağ açı 88.5, eviye 139, ocak 267
+Karşı duvar 360 x 60 cm, eviye 180
+Ada 153 x 74 cm alınsız</textarea>
+  <div class="mut" style="margin:6px 0">Ölçü notu serbest yazılabilir; ya da Leica / mimar DXF'i yükleyin:</div>
+  <input type="file" id="dxf" accept=".dxf">
+  <label class="k"><input type="checkbox" id="oto"> Hata ajanından temiz geçerse CNC kuyruğuna otomatik gönder</label>
+  <button class="ana" id="calistir">Ajanları çalıştır</button>
+  <div class="hata" id="hata1"></div>
+ </div>
+ <div class="kart"><h2>2 · Plaka stoğu</h2>
+  <div class="stok" id="stok"></div>
+  <div class="satir"><input type="text" id="pid" placeholder="Kod (örn P7)"><input type="number" id="pw" value="3400" title="en mm"><input type="number" id="ph" value="2000" title="boy mm"></div>
+  <div class="satir" style="margin-top:8px"><input type="file" id="pfoto" accept="image/*"></div>
+  <label class="k"><input type="checkbox" id="partik"> Artık parça</label>
+  <div class="satir"><button id="pekle">Fotoğrafla ekle</button><button id="pdemo">Demo fotoğrafla ekle</button></div>
+  <div class="hata" id="hata2"></div>
+ </div>
+ <div class="kart"><h2>3 · Makine bağlantısı</h2>
+  <div class="mut">CAM yazılımının izlediği sıcak klasör (ağ paylaşımı):</div>
+  <div class="satir" style="margin-top:6px"><input type="text" id="sicak"><button class="kucuk" id="kaydet" style="flex:0">Kaydet</button></div>
+  <div class="mut" style="margin-top:8px">Makine işi kendisi yükler. Kesimi başlatmak için tezgah başında tek bir onay kalır (iş güvenliği).</div>
+ </div>
+</aside>
+<main>
+ <div class="boru" id="boru"></div>
+ <div class="kart"><h2>Orkestra günlüğü</h2><div class="log" id="log"><div class="mut">Henüz iş yok.</div></div></div>
+ <div id="sonuc" class="gizli">
+  <div class="kpi" id="kpi"></div>
+  <div class="sekme" id="sekme" style="margin-top:14px">
+   <button data-s="plan" class="gizli" id="planbtn">Plan</button><button data-s="plakalar" class="on">Plakalar</button><button data-s="ucb">3B</button><button data-s="parcalar">Parçalar</button><button data-s="sorunlar">Hata kontrol</button><button data-s="cnc">CNC</button></div>
+  <div id="s-plan" class="gizli"></div>
+  <div id="s-plakalar"></div>
+  <div id="s-ucb" class="gizli"><p class="mut">Sürükleyerek döndür, tekerlekle yakınlaştır.</p><canvas id="c3"></canvas></div>
+  <div id="s-parcalar" class="gizli"></div>
+  <div id="s-sorunlar" class="gizli"></div>
+  <div id="s-cnc" class="gizli"></div>
+ </div>
+</main></div>
+<script>
+const AJANLAR=[["Ölçü","Notu / DXF'i yorumlar"],["Tasarım","Tezgahı çizer"],["Damar","Fotoğrafı analiz eder"],["Yerleşim","Plakaya yerleştirir"],["Hata Kontrol","Her adımı denetler"],["CNC","Dosya + kuyruk"]];
+const $=id=>document.getElementById(id), esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const api=async(u,b)=>{const r=await fetch(u,b?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)}:{});const j=await r.json();if(!r.ok)throw new Error(j.hata||r.status);return j};
+const DURUM={gonderildi:"CNC kuyruğunda",bos:"Hazır bekliyor",calisiyor:"Ajanlar çalışıyor",onay_bekliyor:"İnsan onayı gerekiyor",hazir:"CNC'ye hazır",hata:"Hata"};
+let olayN=0,olaylar=[],durum="bos",tmr=null,son=null;
+function boruCiz(){const s={};olaylar.forEach(o=>{s[o.ajan]=o});const aktif=durum==="calisiyor"&&olaylar.length?olaylar[olaylar.length-1].ajan:null;
+ $("boru").innerHTML=AJANLAR.map(([a,ne])=>{const o=s[a];let c=o?"bitti":"";if(a===aktif)c="aktif";if(o&&/kritik\)|[1-9]\d* kritik/.test(o.mesaj)&&!/\(0 kritik/.test(o.mesaj))c="sorun";
+  return `<div class="ajan ${c}"><div class="ad"><i></i>${a}</div><div class="ne">${ne}</div><div class="son">${o?esc(o.mesaj):""}</div></div>`}).join("")}
+function logCiz(){$("log").innerHTML=olaylar.map(o=>`<div>${o.t} <b>${esc(o.ajan)}</b> ${esc(o.mesaj)}</div>`).join("")||'<div class="mut">Henüz iş yok.</div>';$("log").scrollTop=1e9}
+async function izle(){const r=await api("/api/olaylar?n="+olayN);olaylar.push(...r.olaylar);olayN=olaylar.length;durum=r.durum;
+ $("pill").textContent=DURUM[durum];$("pill").className="pill "+durum;boruCiz();logCiz();
+ if(durum==="calisiyor"){tmr=setTimeout(izle,400)}else{$("calistir").disabled=false;await sonucYukle();stokYukle()}}
+async function sonucYukle(){const r=await api("/api/sonuc");if(!r.var)return;son=r;$("sonuc").classList.remove("gizli");const o=r.ozet;
+ $("kpi").innerHTML=[[o.parca,"parça"],[o.plaka,"plaka"],[o.net+" m²","net parça"],["%"+o.verim,"verim"],[o.estetik!=null?o.estetik.toFixed(2):"—","damar puanı (0–1)"],[o.aday??"—","denenen yerleşim"]].map(([b,s])=>`<div><b>${b}</b><span>${s}</span></div>`).join("");
+ $("s-plakalar").innerHTML=r.plakalar.map(p=>`<div class="kart" style="margin-top:12px"><h2 style="text-transform:none;letter-spacing:0;color:var(--ink);font-size:14px">${p.id} — ${p.w}×${p.h} mm ${p.artik?"(artık)":""}</h2><p class="mut">${p.parca} parça · verim %${p.verim} · artık: ${p.artiklar.join(", ")||"yok"} · kırmızı = görüntü işlemenin bulduğu kusur</p>${p.svg}</div>`).join("")||'<p class="mut">Yerleşim yok.</p>';
+ $("s-parcalar").innerHTML=`<table><tr><th>Kod</th><th>Tip</th><th>En</th><th>Boy</th><th>Boşluk</th><th>m²</th><th>Damar puanı</th><th>Not</th></tr>${r.parcalar.map(p=>`<tr><td>${p.id}</td><td>${p.tip}</td><td>${p.w}</td><td>${p.h}</td><td>${p.bosluk||""}</td><td>${p.m2}</td><td>${p.damar??""}</td><td>${esc(p.not)}</td></tr>`).join("")}</table>`;
+ const so=r.sorunlar;$("s-sorunlar").innerHTML=(so.length?so.map(s=>`<div class="sorun ${s.seviye}"><small>${s.seviye.toUpperCase()} · ${esc(s.kaynak)}</small>${esc(s.mesaj)}</div>`).join(""):'<p class="mut">Sorun bulunmadı.</p>')+
+  (r.durum==="onay_bekliyor"&&!r.spec?`<div class="kart" style="margin-top:12px"><h2>İnsan onayı</h2><p class="mut">Yukarıdaki kritik bulgular ölçüden geliyor. Saha ekibiyle teyit edin; doğruysa devam edin (ajanlar bulguları kayda geçirerek çizim ve CNC dosyalarını üretir).</p><button class="ana" id="devam" style="margin-top:8px">Bulguları gördüm, devam et</button></div>`:"")+
+  (r.durum==="onay_bekliyor"&&r.spec?`<div class="kart" style="margin-top:12px"><h2>İnsan onayı</h2><p class="mut">Spesifikasyonu düzeltip onaylayın; ajanlar kaldığı yerden devam eder.</p><textarea id="specduz" style="min-height:240px;font-family:ui-monospace,Menlo,monospace">${esc(JSON.stringify(r.spec,null,2))}</textarea><button class="ana" id="onayla" style="margin-top:8px">Düzeltildi, devam et</button></div>`:"");
+ if($("devam"))$("devam").onclick=async()=>{await api("/api/onayla",{});basla()};
+ $("planbtn").classList.toggle("gizli",!r.plan);if(r.plan)$("s-plan").innerHTML=`<div class="kart" style="margin-top:12px"><h2 style="text-transform:none;letter-spacing:0;color:var(--ink);font-size:14px">Tezgah planı — Leica ölçüsünden</h2><p class="mut">Mavi: Disto nokta numaraları · kırmızı kesikli: ek yerleri · tezgah_plani.dxf olarak CNC sekmesinde</p>${r.plan}</div>`;
+ if($("onayla"))$("onayla").onclick=async()=>{try{const spec=JSON.parse($("specduz").value);await api("/api/onayla",{spec,metin:$("metin").value});basla()}catch(e){alert(e.message)}};
+ const kuyruk=await api("/api/kuyruk");
+ $("s-cnc").innerHTML=`<div class="kart" style="margin-top:12px"><h2>Üretim dosyaları</h2>${r.dosyalar.map(f=>`<div><a href="/dosya/${f}" target="_blank">${esc(f.split("/").pop())}</a></div>`).join("")||'<p class="mut">Henüz yok.</p>'}
+  <button class="ana" id="gonder" style="margin-top:12px" ${r.durum==="hazir"?"":"disabled"}>CNC kuyruğuna gönder</button><div class="mut" style="margin-top:6px">${r.durum==="hazir"?"Hata ajanı onayladı.":r.durum==="gonderildi"?"Bu iş makine kuyruğunda.":"Kritik sorunlar çözülmeden gönderilemez."}</div></div>
+  <div class="kart" style="margin-top:12px"><h2>Makine kuyruğu</h2>${kuyruk.map(k=>`<div class="plk"><div><b>${k.is}</b><span>${k.zaman} · ${k.plakalar.length} plaka · ${k.durum}</span></div></div>`).join("")||'<p class="mut">Kuyruk boş.</p>'}</div>`;
+ if($("gonder"))$("gonder").onclick=async()=>{const g=await api("/api/gonder",{});alert("Kuyruğa bırakıldı:\n"+g.hedef);durum="gonderildi";$("pill").textContent=DURUM[durum];$("pill").className="pill "+durum;sonucYukle();stokYukle()};
+ uc=r.uc_boyut;ciz3();
+ if(r.durum==="onay_bekliyor")document.querySelector('[data-s=sorunlar]').click();else if(r.plan)document.querySelector('[data-s=plan]').click()}
+document.querySelectorAll("#sekme button").forEach(b=>b.onclick=()=>{document.querySelectorAll("#sekme button").forEach(x=>x.classList.toggle("on",x===b));
+ ["plan","plakalar","ucb","parcalar","sorunlar","cnc"].forEach(s=>$("s-"+s).classList.toggle("gizli",s!==b.dataset.s));if(b.dataset.s==="ucb")ciz3()});
+$("pill").onclick=null;
+const dosyaB64=f=>new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result.split(",")[1]);fr.readAsDataURL(f)});
+async function basla(){olayN=0;olaylar=[];$("calistir").disabled=true;clearTimeout(tmr);izle()}
+$("calistir").onclick=async()=>{$("hata1").textContent="";try{const v={metin:$("metin").value,otomatik_gonder:$("oto").checked};const f=$("dxf").files[0];if(f){v.dxf_b64=await dosyaB64(f);v.dxf_ad=f.name}
+ await api("/api/calistir",v);basla()}catch(e){$("hata1").textContent=e.message}};
+async function stokYukle(){const s=await api("/api/stok");$("stok").innerHTML=s.map(p=>`<div class="plk">${p.foto?`<img src="/dosya/${p.foto}">`:'<div class="bos"></div>'}<div><b>${esc(p.id)}</b><span>${p.w}×${p.h} mm${p.artik?" · artık":""}${p.foto?" · fotoğraflı":""}</span></div><button class="kucuk" data-sil="${esc(p.id)}">Sil</button></div>`).join("")||'<p class="mut">Stok boş.</p>';
+ document.querySelectorAll("[data-sil]").forEach(b=>b.onclick=async()=>{await api("/api/stok/sil",{id:b.dataset.sil});stokYukle()})}
+async function plakaEkle(demo){$("hata2").textContent="";try{const v={id:$("pid").value.trim(),w:+$("pw").value,h:+$("ph").value,artik:$("partik").checked,demo_foto:demo};
+ const f=$("pfoto").files[0];if(!demo&&f)v.foto_b64=await dosyaB64(f);await api("/api/stok/ekle",v);$("pid").value="";stokYukle()}catch(e){$("hata2").textContent=e.message}}
+$("pekle").onclick=()=>plakaEkle(false);$("pdemo").onclick=()=>plakaEkle(true);
+$("kaydet").onclick=async()=>{await api("/api/ayar",{sicak_klasor:$("sicak").value})};
+api("/api/ayar").then(a=>$("sicak").value=a.sicak_klasor||"");stokYukle();boruCiz();
+api("/api/olaylar?n=0").then(r=>{if(r.olaylar.length){olaylar=r.olaylar;olayN=olaylar.length;durum=r.durum;$("pill").textContent=DURUM[durum];$("pill").className="pill "+durum;boruCiz();logCiz();if(durum==="calisiyor")izle();else sonucYukle()}});
+// ── 3B görünüm ──
+let uc=[],yaw=-0.6,pitch=0.8,zoom=1;const cv=$("c3"),cx=cv.getContext("2d");
+function ciz3(){const r=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;if(!W)return;cv.width=W*r;cv.height=H*r;cx.setTransform(r,0,0,r,0,0);cx.clearRect(0,0,W,H);if(!uc.length)return;
+ let mx=0,my=0;uc.forEach(p=>p.outline.forEach(([x,y])=>{mx=Math.max(mx,x+p.x);my=Math.max(my,y+p.y)}));const s=zoom*Math.min(W/(mx*1.15),H/(my*1.6)),cxm=mx/2,cym=my/2;
+ const pr=(x,y,z)=>{const X=x-cxm,Y=y-cym,c=Math.cos(yaw),si=Math.sin(yaw),x1=X*c-Y*si,y1=X*si+Y*c,cp=Math.cos(pitch),sp=Math.sin(pitch);return[W/2+x1*s,H/2+(y1*cp-z*sp)*s,y1*sp+z*cp]};
+ const F=[];uc.forEach(p=>{const T=p.t*3,R=[p.outline,...p.cuts];R.forEach((g,ri)=>{for(let i=0;i<g.length-1;i++){const a=g[i],b=g[i+1],q=[pr(a[0]+p.x,a[1]+p.y,0),pr(b[0]+p.x,b[1]+p.y,0),pr(b[0]+p.x,b[1]+p.y,T),pr(a[0]+p.x,a[1]+p.y,T)];F.push({q,d:q.reduce((s,v)=>s+v[2],0)/4,c:ri?"#8d7f6c":"#a8977f"})}});F.push({top:R.map(g=>g.map(([x,y])=>pr(x+p.x,y+p.y,T))),id:p.id})});
+ F.filter(f=>!f.top).sort((a,b)=>b.d-a.d).forEach(f=>{cx.beginPath();f.q.forEach((v,i)=>i?cx.lineTo(v[0],v[1]):cx.moveTo(v[0],v[1]));cx.closePath();cx.fillStyle=f.c;cx.fill();cx.strokeStyle="#5a4f42";cx.lineWidth=.5;cx.stroke()});
+ F.filter(f=>f.top).forEach(f=>{cx.beginPath();f.top.forEach(g=>g.forEach((v,i)=>i?cx.lineTo(v[0],v[1]):cx.moveTo(v[0],v[1])));const gr=cx.createLinearGradient(0,0,W,H);gr.addColorStop(0,"#f1ece3");gr.addColorStop(1,"#cfc3b0");cx.fillStyle=gr;cx.fill("evenodd");cx.strokeStyle="#5a4f42";cx.lineWidth=1;cx.stroke();
+  const c=f.top[0].reduce((a,v)=>[a[0]+v[0]/f.top[0].length,a[1]+v[1]/f.top[0].length],[0,0]);cx.fillStyle="#3b3530";cx.font="600 12px system-ui";cx.textAlign="center";cx.fillText(f.id,c[0],c[1])})}
+let dr=null;cv.onpointerdown=e=>{dr=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId)};cv.onpointermove=e=>{if(!dr)return;yaw+=(e.clientX-dr[0])*.008;pitch=Math.max(.05,Math.min(1.5,pitch+(e.clientY-dr[1])*.006));dr=[e.clientX,e.clientY];ciz3()};
+cv.onpointerup=()=>dr=null;cv.onwheel=e=>{e.preventDefault();zoom*=e.deltaY<0?1.1:.9;ciz3()};addEventListener("resize",ciz3);
+</script></body></html>

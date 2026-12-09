@@ -1,0 +1,54 @@
+<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><title>esma_ana_tezgah_2d</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#f7f5f1;--ink:#24221f;--mut:#6d675f;--line:#ddd6cc;--acc:#8a5a2b}
+@media (prefers-color-scheme:dark){:root{--bg:#1d1c1a;--ink:#ece8e1;--mut:#a39c92;--line:#3a3733;--acc:#d9a46c}}
+body{margin:0;font:15px/1.5 system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--ink)}
+main{max-width:1100px;margin:0 auto;padding:32px 20px 80px}
+h1{font-size:26px;margin:0 0 4px} h2{font-size:18px;margin:36px 0 12px} h3{font-size:15px;margin:0 0 4px}
+.mut,.meta{color:var(--mut);font-size:13px;margin:0 0 10px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:20px 0}
+.kpi div{border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.kpi b{display:block;font-size:24px;font-variant-numeric:tabular-nums} .kpi span{color:var(--mut);font-size:12px}
+.kart{border:1px solid var(--line);border-radius:12px;padding:14px;margin:14px 0}
+svg.slab{width:100%;height:auto;display:block}
+.plaka{fill:none;stroke:var(--mut);stroke-width:6} .parca{stroke:#3b3530;stroke-width:3}
+.artik{fill:none;stroke:#2e8b57;stroke-width:4;stroke-dasharray:24 14} .kusur{fill:#d33;opacity:.5}
+svg text{fill:#1d1b18;text-anchor:middle;dominant-baseline:central;font-weight:600}
+table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)} th{color:var(--mut);font-weight:500}
+.uyari{background:rgba(217,164,108,.15);border-left:3px solid var(--acc);padding:8px 14px;border-radius:6px}
+canvas{width:100%;height:420px;border:1px solid var(--line);border-radius:12px;cursor:grab;touch-action:none}
+</style></head><body><main>
+<h1>esma_ana_tezgah_2d</h1><p class="mut">Ajan orkestrası çıktısı</p>
+<div class="kpi"><div><b>9</b><span>parça</span></div><div><b>1</b><span>plaka</span></div>
+<div><b>3.51 m²</b><span>net parça alanı</span></div><div><b>4.85 m²</b><span>kullanılan plaka</span></div>
+<div><b>%72.4</b><span>toplam verim</span></div></div>
+
+<h2>3B önizleme (tezgahlar)</h2><p class="mut">Sürükleyerek döndür, tekerlek ile yakınlaştır.</p><canvas id="c3"></canvas>
+<h2>Plaka yerleşimi</h2><p class="mut">Giyotin yerleşim (köprü testere ile kesilebilir). Yeşil kesikli: yeniden kullanılabilir artık.</p><section class="kart"><h3>Plaka P1 — 3300×1470 mm</h3><p class="meta">9 parça · verim <b>%72.4</b> · yeniden kullanılabilir artık: 1272×555, 617×451</p><svg viewBox="-20 -20 3340 1510" class="slab"><g transform="translate(0,1470) scale(1,-1)"><rect x="0" y="0" width="3300" height="1470" class="plaka"/><rect x="635.8971188858575" y="899.8999999999942" width="1271.754319099123" height="555.1000000000058" class="artik"/><rect x="15.0" y="1003.8999999999942" width="616.8971188858575" height="451.1000000000058" class="artik"/><path d="M15.0,631.9 L3183.0,631.9 L3183.0,15.0 L15.0,15.0 L15.0,631.9Z" fill="#c9b79c" fill-rule="evenodd" class="parca"><title>T2 3168×617 mm</title></path><path d="M15.0,635.9 L3183.0,635.9 L3183.0,687.9 L15.0,687.9 L15.0,635.9Z" fill="#8fa9c4" fill-rule="evenodd" class="parca"><title>A1 3168×52 mm</title></path><path d="M15.0,691.9 L1907.7,691.9 L1907.7,791.9 L15.0,791.9 L15.0,691.9Z" fill="#a7c4a0" fill-rule="evenodd" class="parca"><title>C3 1893×100 mm</title></path><path d="M15.0,795.9 L1907.7,795.9 L1907.7,895.9 L15.0,895.9 L15.0,795.9Z" fill="#a7c4a0" fill-rule="evenodd" class="parca"><title>C4 1893×100 mm</title></path><path d="M1911.7,691.9 L3111.0,691.9 L3111.0,791.9 L1911.7,791.9 L1911.7,691.9Z" fill="#a7c4a0" fill-rule="evenodd" class="parca"><title>C5 1199×100 mm</title></path><path d="M3111.0,1413.2 L3111.0,795.9 L1911.7,795.9 L1911.7,1413.2 L2528.6,1413.2 L3111.0,1413.2Z" fill="#c9b79c" fill-rule="evenodd" class="parca"><title>T1 617×1199 mm</title></path><path d="M3215.0,795.9 L3215.0,1413.2 L3115.0,1413.2 L3115.0,795.9 L3215.0,795.9Z" fill="#a7c4a0" fill-rule="evenodd" class="parca"><title>C6 617×100 mm</title></path><path d="M15.0,899.9 L631.9,899.9 L631.9,999.9 L15.0,999.9 L15.0,899.9Z" fill="#a7c4a0" fill-rule="evenodd" class="parca"><title>C2 617×100 mm</title></path><path d="M3271.0,795.9 L3271.0,1378.3 L3219.0,1378.3 L3219.0,795.9 L3271.0,795.9Z" fill="#8fa9c4" fill-rule="evenodd" class="parca"><title>A7 582×52 mm</title></path></g><text x="1599" y="1147" font-size="70">T2</text><text x="1599" y="808" font-size="31">A1</text><text x="961" y="728" font-size="60">C3</text><text x="961" y="624" font-size="60">C4</text><text x="2511" y="728" font-size="60">C5</text><text x="2511" y="365" font-size="70">T1</text><text x="3165" y="365" font-size="35" transform="rotate(-90 3165 365)">C6</text><text x="323" y="520" font-size="60">C2</text><text x="3245" y="383" font-size="18" transform="rotate(-90 3245 383)">A7</text></svg></section>
+<h2>Kesim listesi</h2><table><tr><th>Kod</th><th>Tip</th><th>En (mm)</th><th>Boy (mm)</th><th>Kal.</th><th>Boşluk</th><th>m²</th><th>Not</th></tr><tr><td>T1</td><td>tezgah</td><td>617.3</td><td>1199.3</td><td>20</td><td></td><td>0.740</td><td>Leica kontur parçası 1</td></tr><tr><td>T2</td><td>tezgah</td><td>3168.0</td><td>616.9</td><td>20</td><td></td><td>1.954</td><td>Leica kontur parçası 2</td></tr><tr><td>A1</td><td>alin</td><td>3168.0</td><td>52.0</td><td>20</td><td></td><td>0.165</td><td>Tezgah 1 kenar 1 alın (45° gönye)</td></tr><tr><td>C2</td><td>supurgelik</td><td>616.9</td><td>100.0</td><td>20</td><td></td><td>0.062</td><td>Tezgah 1 kenar 2 arka çıta</td></tr><tr><td>C3</td><td>supurgelik</td><td>1892.7</td><td>100.0</td><td>20</td><td></td><td>0.189</td><td>Tezgah 1 kenar 3 arka çıta 1/2</td></tr><tr><td>C4</td><td>supurgelik</td><td>1892.7</td><td>100.0</td><td>20</td><td></td><td>0.189</td><td>Tezgah 1 kenar 3 arka çıta 2/2</td></tr><tr><td>C5</td><td>supurgelik</td><td>1199.3</td><td>100.0</td><td>20</td><td></td><td>0.120</td><td>Tezgah 1 kenar 4 arka çıta</td></tr><tr><td>C6</td><td>supurgelik</td><td>617.3</td><td>100.0</td><td>20</td><td></td><td>0.062</td><td>Tezgah 1 kenar 5 arka çıta</td></tr><tr><td>A7</td><td>alin</td><td>582.4</td><td>52.0</td><td>20</td><td></td><td>0.030</td><td>Tezgah 1 kenar 6 alın (45° gönye)</td></tr></table>
+</main><script>
+const P=[{"id": "T2", "x": 0.0, "y": 0.0, "outline": [[0.0, 616.8999999999942], [3168.000000000233, 616.8999999999942], [3168.0, 0.0], [2.3283064365386963e-10, 2.9103830456733704e-11], [0.0, 616.8999999999942]], "cuts": [], "t": 20}, {"id": "T1", "x": 0.0, "y": 866.8999999999942, "outline": [[617.309999999823, 0.0], [0.0, 0.0], [0.0, 1199.3000000000175], [617.309999999823, 1199.3000000000175], [617.3100000000559, 582.4000000000524], [617.309999999823, 0.0]], "cuts": [], "t": 20}];
+const cv=document.getElementById('c3'),cx=cv.getContext('2d');let yaw=-0.6,pitch=0.75,zoom=1;
+function draw(){const r=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;cv.width=W*r;cv.height=H*r;cx.setTransform(r,0,0,r,0,0);
+ cx.clearRect(0,0,W,H);if(!P.length)return;let mx=0,my=0;P.forEach(p=>p.outline.forEach(([x,y])=>{mx=Math.max(mx,x+p.x);my=Math.max(my,y+p.y)}));
+ const s=zoom*Math.min(W/(mx*1.15),H/(my*1.15)),cxm=mx/2,cym=my/2;
+ const pr=(x,y,z)=>{const X=x-cxm,Y=y-cym,c=Math.cos(yaw),si=Math.sin(yaw);const x1=X*c-Y*si,y1=X*si+Y*c;
+  const cp=Math.cos(pitch),sp=Math.sin(pitch);return [W/2+x1*s,H/2+(y1*cp-z*sp)*s,y1*sp+z*cp]};
+ const faces=[];const dark=matchMedia('(prefers-color-scheme:dark)').matches;
+ P.forEach(p=>{const T=p.t*3;const rings=[p.outline,...p.cuts];
+  rings.forEach((ring,ri)=>{for(let i=0;i<ring.length-1;i++){const [a,b]=[ring[i],ring[i+1]];
+   const q=[pr(a[0]+p.x,a[1]+p.y,0),pr(b[0]+p.x,b[1]+p.y,0),pr(b[0]+p.x,b[1]+p.y,T),pr(a[0]+p.x,a[1]+p.y,T)];
+   faces.push({q,d:q.reduce((s,v)=>s+v[2],0)/4,c:ri?'#8d7f6c':'#a8977f'})}});
+  faces.push({top:rings.map(r=>r.map(([x,y])=>pr(x+p.x,y+p.y,T))),d:-1e9,id:p.id})});
+ faces.sort((a,b)=>b.d-a.d);
+ faces.filter(f=>!f.top).forEach(f=>{cx.beginPath();f.q.forEach((v,i)=>i?cx.lineTo(v[0],v[1]):cx.moveTo(v[0],v[1]));cx.closePath();cx.fillStyle=f.c;cx.fill();cx.strokeStyle='#5a4f42';cx.lineWidth=.5;cx.stroke()});
+ faces.filter(f=>f.top).forEach(f=>{cx.beginPath();f.top.forEach(r=>r.forEach((v,i)=>i?cx.lineTo(v[0],v[1]):cx.moveTo(v[0],v[1])));
+  const g=cx.createLinearGradient(0,0,W,H);g.addColorStop(0,'#efe9df');g.addColorStop(1,'#cfc3b0');cx.fillStyle=g;cx.fill('evenodd');cx.strokeStyle='#5a4f42';cx.lineWidth=1;cx.stroke();
+  const c=f.top[0].reduce((a,v)=>[a[0]+v[0]/f.top[0].length,a[1]+v[1]/f.top[0].length],[0,0]);cx.fillStyle='#3b3530';cx.font='600 12px system-ui';cx.textAlign='center';cx.fillText(f.id,c[0],c[1])});
+}
+let drag=null;cv.onpointerdown=e=>{drag=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId)};
+cv.onpointermove=e=>{if(!drag)return;yaw+=(e.clientX-drag[0])*0.008;pitch=Math.max(0.05,Math.min(1.5,pitch+(e.clientY-drag[1])*0.006));drag=[e.clientX,e.clientY];draw()};
+cv.onpointerup=()=>drag=null;cv.onwheel=e=>{e.preventDefault();zoom*=e.deltaY<0?1.1:0.9;draw()};addEventListener('resize',draw);draw();
+</script></body></html>

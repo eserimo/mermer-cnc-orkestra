@@ -1,0 +1,56 @@
+{
+ "hizalama": {
+  "ortak_nokta": 0,
+  "max_hata_mm": 0.0
+ },
+ "mimar_tezgah_sayisi": 1,
+ "bizim_parca_sayisi": 2,
+ "mimar_tezgahlar": [
+  {
+   "olcu": [
+    3784,
+    1200
+   ],
+   "alan_m2": 1.984
+  }
+ ],
+ "bizim_parcalar": [
+  {
+   "olcu": [
+    3168,
+    617
+   ],
+   "alan_m2": 1.954
+  },
+  {
+   "olcu": [
+    1199,
+    617
+   ],
+   "alan_m2": 0.74
+  }
+ ],
+ "alan": {
+  "bizim_m2": 2.695,
+  "mimar_m2": 2.688,
+  "ortusme_yuzde": 99.6,
+  "yalniz_bizde_m2": 0.009,
+  "yalniz_mimarda_m2": 0.002
+ },
+ "bosluk": {
+  "mimar": [
+   [
+    561,
+    481
+   ],
+   [
+    864,
+    503
+   ]
+  ],
+  "bizim": [],
+  "merkez_farki_mm": null
+ },
+ "hausdorff_mm": 7.0,
+ "gecti": true
+}
