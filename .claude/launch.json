@@ -1,1 +1,3 @@
-{"version":"0.0.1","configurations":[{"name":"mermer-ai","runtimeExecutable":".venv/bin/python","runtimeArgs":["mermer_ai.py","--sunucu"],"port":8765,"env":{"MERMER_PORT":"8765"}}]}
+{"version":"0.0.1","configurations":[
+ {"name":"mermer-ai","runtimeExecutable":".venv/bin/python","runtimeArgs":["mermer_ai.py","--sunucu"],"port":8765,"env":{"MERMER_PORT":"8765"}},
+ {"name":"mermer-bulut","runtimeExecutable":".venv/bin/uvicorn","runtimeArgs":["bulut.sunucu:uygulama","--factory","--host","127.0.0.1","--port","8000"],"port":8000,"env":{"MERMER_GUVENLI_CEREZ":"0","MERMER_BULUT_VERI":"bulut_veri"}}]}

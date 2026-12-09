@@ -6,3 +6,5 @@ __pycache__/
 # uygulamanın çalışırken yazdığı stok / iş verisi
 veri/
 .claude/settings.local.json
+# bulut sunucusunun veritabanı ve iş dosyaları
+bulut_veri/
