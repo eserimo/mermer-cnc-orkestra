@@ -16,12 +16,15 @@ class Part:
     kalinlik: float = 20.0
     damar_kilit: bool = False             # True: damar yönü korunmalı, 90° döndürülemez
     not_: str = ""
+    alin: list = field(default_factory=list)   # alınlı (45° gönye) kenarlar: LineString
+    bekleyen: list = field(default_factory=list)   # yeri belli, kesim ölçüsü bilinmeyen boşluk: (tür, dolabın kapladığı alan)
 
     def normalized(self) -> "Part":
         minx, miny, *_ = self.outline.bounds
         t = lambda g: affinity.translate(g, -minx, -miny)
         return Part(self.id, self.tip, t(self.outline), [t(c) for c in self.cutouts],
-                    self.kalinlik, self.damar_kilit, self.not_)
+                    self.kalinlik, self.damar_kilit, self.not_, [t(a) for a in self.alin],
+                    [(tur, t(g)) for tur, g in self.bekleyen])
 
     @property
     def w(self): b = self.outline.bounds; return b[2] - b[0]

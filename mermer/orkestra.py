@@ -48,11 +48,38 @@ class Orkestra:
                 b.trim += 2; yapildi = True   # yerleşimi biraz daha güvenli payla tekrar dene
         return yapildi
 
+    def _sade_hazirla(self, b: Baglam, yarim=()) -> bool:
+        """Stoksuz akış: girdi ham lazer ölçümü olmalı; plaka ölçüsü nottan gelir."""
+        from .nesting import Slab
+        if b.leica is None:
+            self.durum = "hata"
+            m = "Bu dosya ham lazer ölçümü değil: Leica 3D Disto'nun 2D DXF dosyasını yükleyin"
+            b.sorunlar.append(Sorun("kritik", "Orkestra", m)); self._yayinla("Orkestra", m, durum="hata")
+            return False
+        b.leica.bulgular += [("kritik", f"Notta yarım kalan satır var: '{s}'. Tamamlayın ya da silin") for s in yarim]
+        from .leica_kural import not_ayarlari
+        p = not_ayarlari(b.girdi_metin or "")["plaka"]
+        if p:
+            p = tuple(v * 10 if max(p) < 1000 else v for v in p)         # 330x147 -> cm yazılmış
+        else:
+            p = (3200.0, 1600.0)
+            b.leica.bulgular.append(("uyari", "Notta plaka ölçüsü yok, 3200×1600 mm alındı; uzun tezgahların ek yeri buna göre değişir"))
+            b.leica.sorular.append({"soru": "Kullanılacak plakanın ölçüsü? Uzun tezgahların ek yeri buna göre değişir.", "oneri": "plaka 3200x1600", "zorunlu": False})
+        b.stok = [Slab("Plaka 1", max(p), min(p))]; b.trim = 5.0      # nottaki plaka net alandır (mimar 3100'lük plakadan 3081 kesiyor)
+        return True
+
     def calistir(self, b: Baglam, otomatik_gonder: str | None = None) -> Baglam:
         self.durum = "calisiyor"
         self._yayinla("Orkestra", "İş başladı", durum="calisiyor")
         try:
+            if b.sade:
+                self.cnc.ad = "Final çizim"
+                from .leica_kural import kalibi_temizle
+                b.girdi_metin, bos, yarim = kalibi_temizle(b.girdi_metin)
+                b.sorunlar += [Sorun("uyari", "Notlar", "Boş bırakılan satırlar yok sayıldı: " + " · ".join(bos))] if bos else []
             self.olcu.calis(b)
+            if b.sade and not self._sade_hazirla(b, yarim):
+                return b
             if b.onayli:
                 self._yayinla("Orkestra", "Ölçü bulguları insan tarafından görüldü ve onaylandı; devam ediliyor")
             if self._kritik(self.hata.calis(b, "olcu")) and not b.onayli:
@@ -69,7 +96,8 @@ class Orkestra:
                     b.sorunlar += k
                     self._yayinla("Orkestra", "Tasarım sorunu otomatik düzeltilemedi", durum=self.durum); return b
                 self._yayinla("Orkestra", f"Düzeltme sonrası tasarım tekrar çalıştırılıyor ({deneme + 1}. deneme)")
-            self.damar.calis(b)
+            if not b.sade:
+                self.damar.calis(b)
             for deneme in range(MAX_DUZELTME + 1):
                 self.yerlesim.calis(b)
                 k = self._kritik(self.hata.calis(b, "yerlesim"))
@@ -80,10 +108,11 @@ class Orkestra:
             self.cnc.calis(b)
             if self._kritik(self.hata.calis(b, "cnc")):
                 self.durum = "onay_bekliyor"
-                self._yayinla("Orkestra", "CNC dosyası denetimden geçmedi", durum=self.durum); return b
+                self._yayinla("Orkestra", "Çizim denetimden geçmedi" if b.sade else "CNC dosyası denetimden geçmedi", durum=self.durum); return b
             self.durum = "hazir"
-            self._yayinla("Orkestra", "Tüm ajanlar tamamladı: CNC'ye gönderilmeye hazır", durum=self.durum)
-            if otomatik_gonder:
+            bek = sorted({tur for p in b.parts for tur, _ in p.bekleyen})
+            self._yayinla("Orkestra", (f"Çizim hazır; {' ve '.join(bek)} kesimi eksik, ölçüsünü yazmadan kesime göndermeyin" if bek else "Final çizim hazır") if b.sade else "Tüm ajanlar tamamladı: CNC'ye gönderilmeye hazır", durum=self.durum)
+            if otomatik_gonder and not b.sade:
                 hedef = CncAjani.kuyruga_gonder(b, otomatik_gonder, os.path.basename(b.cikti_dizin))
                 self._yayinla("CNC", f"İş makine kuyruğuna bırakıldı: {hedef}")
         except Exception as e:

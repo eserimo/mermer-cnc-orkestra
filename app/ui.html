@@ -24,7 +24,7 @@ button:disabled{opacity:.5;cursor:default}button.kucuk{padding:3px 8px;font-size
 .plk{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:6px}
 .plk img,.plk .bos{width:64px;height:38px;object-fit:cover;border-radius:4px;background:var(--chip)}
 .plk b{font-size:13px}.plk span{color:var(--mut);font-size:12px;display:block}.plk button{margin-left:auto}
-.boru{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.boru{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
 .ajan{border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--panel);position:relative;min-height:92px}
 .ajan .ad{font-weight:600;font-size:13px;display:flex;align-items:center;gap:6px}
 .ajan .ad i{width:9px;height:9px;border-radius:50%;background:var(--line);display:inline-block}
@@ -34,7 +34,7 @@ button:disabled{opacity:.5;cursor:default}button.kucuk{padding:3px 8px;font-size
 @keyframes n{50%{opacity:.3}}
 .log{max-height:160px;overflow:auto;font:12px/1.5 ui-monospace,Menlo,monospace;color:var(--mut)}
 .log div b{color:var(--ink);font-weight:600}
-.kpi{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .kpi div{border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--panel)}
 .kpi b{display:block;font-size:21px;font-variant-numeric:tabular-nums}.kpi span{font-size:11.5px;color:var(--mut)}
 .sekme{display:flex;gap:4px;border-bottom:1px solid var(--line)}
@@ -44,66 +44,79 @@ button:disabled{opacity:.5;cursor:default}button.kucuk{padding:3px 8px;font-size
 .sorun.kritik{border-color:var(--bad)}.sorun.uyari{border-color:var(--warn)}.sorun small{color:var(--mut);display:block;font-size:11.5px}
 svg.slab{width:100%;height:auto;display:block;border-radius:6px}
 .plaka{fill:none;stroke:var(--mut);stroke-width:6}.parca{fill:var(--c);fill-opacity:.55;stroke:#2b2520;stroke-width:4}
-.artik{fill:none;stroke:#2e8b57;stroke-width:5;stroke-dasharray:24 14}.kusur{fill:#d33;fill-opacity:.55;stroke:#900;stroke-width:3}
+.artik{display:none}.alinyay{fill:none;stroke:#d0021b;stroke-width:7}.kusur{fill:#d33;fill-opacity:.55;stroke:#900;stroke-width:3}
 .plan .ek{stroke:#c0392b;stroke-width:14;stroke-dasharray:40 20}.plan .nokta{fill:#2f6fb5}.plan .nno{fill:#2f6fb5;font-weight:600;stroke:none}.plan text.alt{font-weight:500}
+svg.olcu{max-height:560px}svg.olcu text{fill:var(--ink)!important;stroke:var(--panel)!important}
 svg.slab text{fill:#1b1815;text-anchor:middle;dominant-baseline:central;font-weight:700;paint-order:stroke;stroke:#fff8;stroke-width:6}
 table{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-numeric:tabular-nums}
 th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line)}th{color:var(--mut);font-weight:500}
 canvas{width:100%;height:460px;border-radius:10px;cursor:grab;touch-action:none;background:var(--chip)}
 .mut{color:var(--mut);font-size:12.5px}.gizli{display:none}
-@media (max-width:1200px){.duzen{grid-template-columns:320px 1fr}.boru{grid-template-columns:repeat(3,1fr)}.kpi{grid-template-columns:repeat(3,1fr)}}
+@media (max-width:1200px){.duzen{grid-template-columns:320px 1fr}.boru{grid-template-columns:repeat(3,1fr)}.kpi{grid-template-columns:repeat(2,1fr)}}
 .ikili{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .hata{color:var(--bad);font-size:13px;margin-top:6px}
 a{color:var(--acc)}
 </style></head><body>
-<header><h1>Mermer AI</h1><span class="alt">Ölçüden CNC'ye ajan orkestrası</span><span class="pill" id="pill">Hazır bekliyor</span></header>
+<header><h1>Mermer AI</h1><span class="alt">2D lazer çiziminden final çizime</span><span class="pill" id="pill">Hazır bekliyor</span></header>
 <div class="duzen">
 <aside>
- <div class="kart"><h2>1 · Yeni iş: ölçü</h2>
-  <textarea id="metin">Esma Hanım - Ayrancılar mutfak
-Ana duvar 317.4 x 61.6 cm, sağ açı 88.5, eviye 139, ocak 267
-Karşı duvar 360 x 60 cm, eviye 180
-Ada 153 x 74 cm alınsız</textarea>
-  <div class="mut" style="margin:6px 0">Ölçü notu serbest yazılabilir; ya da Leica / mimar DXF'i yükleyin:</div>
+ <div class="kart"><h2>1 · 2D lazer çizimi</h2>
   <input type="file" id="dxf" accept=".dxf">
-  <label class="k"><input type="checkbox" id="oto"> Hata ajanından temiz geçerse CNC kuyruğuna otomatik gönder</label>
-  <button class="ana" id="calistir">Ajanları çalıştır</button>
+  <div class="mut" style="margin-top:6px">Leica'nın 2D DXF dosyası.</div>
+ </div>
+ <div class="kart"><h2>2 · Notlar</h2>
+  <textarea id="metin" style="min-height:340px" placeholder="Her satıra bir bilgi yazın. Yazım örnekleri aşağıda."></textarea>
+  <button id="kalip" style="margin-top:8px">Bu çizimin not kalıbını getir</button>
+  <div class="mut" id="kalipbilgi" style="margin-top:6px">Çizim seçince kalıp kendiliğinden gelir. ___ yerlerini doldurun; # sonrası yalnızca ipucudur.</div>
+  <details style="margin-top:8px"><summary>Ne yazılır?</summary><table>
+   <tr><td>eviye 840x480 r17.5 yer 32+606 alttan</td><td>32 numaralı noktadan 606 mm ileride; alttan: önden 105 mm, üstten: ortada</td></tr>
+   <tr><td>ocak 564x494 r5 yer 8-9</td><td>8 ile 9'un ortasında</td></tr>
+   <tr><td>eviye yok / ocak yok</td><td>Yoksa böyle yazın</td></tr>
+   <tr><td>işaret noktaları: 8, 9</td><td>Tezgah kenarı olmayan noktalar</td></tr>
+   <tr><td>açık uç: 4-7 / açık uç yok</td><td>Duvara dayanmayan uçlar</td></tr>
+   <tr><td>ön taşma 20</td><td>Ön kenarın dolaptan dışarı payı (mm)</td></tr><tr><td>taşma 4-7: 0</td><td>Yalnız bu kenar için; eksi sayı içeri alır</td></tr>
+   <tr><td>taş: Milet 4 cm</td><td>Taşın adı ve kalınlığı; alın şeridinin eni buradan gelir</td></tr><tr><td>alın şeridi 25,5 mm</td><td>Şerit eni taş kalınlığından farklıysa</td></tr><tr><td>şerit 1700x50</td><td>Ek düz şerit</td></tr><tr><td>ek parça 880x238,5</td><td>Lazerde olmayan düz parça (pencere altı gibi)</td></tr>
+   <tr><td>tezgah arası 50 cm / arka çıta 4 cm / arka yok</td><td>Duvara gelecek parça</td></tr>
+   <tr><td>davlumbaz 700 yer 8-9</td><td>Eni ve yeri; 20 cm çıkıntı ile 50 cm üst parça kendiliğinden eklenir</td></tr><tr><td>davlumbaz üstü yok</td><td>Üst parça istenmiyorsa</td></tr>
+   <tr><td>panel 5-12: 613+2874</td><td>Panel boyları, soldan sağa</td></tr><tr><td>panel yok: 3-4</td><td>Panel gelmeyen duvar</td></tr>
+   <tr><td>panel yüksekliği 6-8: 120 cm</td><td>Yalnız bu duvarın paneli farklı yükseklikteyse</td></tr>
+   <tr><td>pencere 643 yer 14+220 tezgahtan 285</td><td>Eni 643, ortası 14 numaradan 220 mm ileride, altı tezgahtan 285 mm yukarıda; altında panel kalır</td></tr>
+   <tr><td>pencere: 14-19</td><td>Pencere tezgaha kadar iniyorsa: bu aralığa hiç panel gelmez</td></tr>
+   <tr><td>priz 122x63 yer 18+217 tezgahtan 158</td><td>En x boy; deliğin altı tezgahtan 158 mm yukarıda. Her delik ayrı satıra</td></tr>
+   <tr><td>priz 4'lü duvar 8-12 soldan 2350 üstten 340</td><td>Ölçü kağıdındaki gibi: panelin sol ve üst kenarından</td></tr>
+   <tr><td>panel yüksekliği 8-12: 63,2-62,7 cm</td><td>Panelin sol ve sağ ucu farklıysa</td></tr><tr><td>kalınlık düş 3,8 cm</td><td>Bütün panel yüksekliklerinden düşülür</td></tr>
+   <tr><td>kertik 45x315 duvar 9-12 soldan 0</td><td>Panelin üst kenarından oyuk (en x derinlik)</td></tr>
+   <tr><td>duvar payı 5 mm</td><td>Duvar kenarları ve uçlar ne kadar içeri; yazılmazsa 5 mm</td></tr>
+   <tr><td>eviye 760x440 r15 alttan kenar 2-5 soldan 600 dolap 1125</td><td>Ön kenarın solundan dolabın başına 600, dolap 1125; kesim dolabın ortasında. Ocakta da olur, sonuna "sola 60" eklenebilir</td></tr>
+   <tr><td>alın 17-18: 155 mm</td><td>Bu kenarın alnı daha yüksekse</td></tr><tr><td>ayak 7-8: 760x909</td><td>Kenardan yere inen ayak</td></tr>
+   <tr><td>ek tezgah 600x435 alın ön sol</td><td>Lazerde olmayan küçük tezgah; alınlı kenarları. Yamuksa 885/820x540 (ön/arka)</td></tr>
+   <tr><td>uç dik: 16-17 / duvar çizgisi 13-14</td><td>Uç duvara dik kesilsin / köşe bu eğik duvarda bitsin</td></tr>
+   <tr><td>uzat 24-25: 510</td><td>Ölçüden uzun yapılacak kenar</td></tr>
+   <tr><td>uzun parça 3081</td><td>Bölünen kolun uzun parçası</td></tr><tr><td>plaka 3200x1600</td><td>Yazılmazsa bu ölçü alınır</td></tr></table></details>
+  <button class="ana" id="calistir" style="margin-top:12px">Final çizimi hazırla</button>
   <div class="hata" id="hata1"></div>
- </div>
- <div class="kart"><h2>2 · Plaka stoğu</h2>
-  <div class="stok" id="stok"></div>
-  <div class="satir"><input type="text" id="pid" placeholder="Kod (örn P7)"><input type="number" id="pw" value="3400" title="en mm"><input type="number" id="ph" value="2000" title="boy mm"></div>
-  <div class="satir" style="margin-top:8px"><input type="file" id="pfoto" accept="image/*"></div>
-  <label class="k"><input type="checkbox" id="partik"> Artık parça</label>
-  <div class="satir"><button id="pekle">Fotoğrafla ekle</button><button id="pdemo">Demo fotoğrafla ekle</button></div>
-  <div class="hata" id="hata2"></div>
- </div>
- <div class="kart"><h2>3 · Makine bağlantısı</h2>
-  <div class="mut">CAM yazılımının izlediği sıcak klasör (ağ paylaşımı):</div>
-  <div class="satir" style="margin-top:6px"><input type="text" id="sicak"><button class="kucuk" id="kaydet" style="flex:0">Kaydet</button></div>
-  <div class="mut" style="margin-top:8px">Makine işi kendisi yükler. Kesimi başlatmak için tezgah başında tek bir onay kalır (iş güvenliği).</div>
  </div>
 </aside>
 <main>
+ <details class="kart gizli" id="olcukart" open><summary><b>Lazer ölçümü ve nokta numaraları</b></summary><div id="olcusvg" style="margin-top:10px"></div></details>
  <div class="boru" id="boru"></div>
  <div class="kart"><h2>Orkestra günlüğü</h2><div class="log" id="log"><div class="mut">Henüz iş yok.</div></div></div>
  <div id="sonuc" class="gizli">
   <div class="kpi" id="kpi"></div>
   <div class="sekme" id="sekme" style="margin-top:14px">
-   <button data-s="plan" class="gizli" id="planbtn">Plan</button><button data-s="plakalar" class="on">Plakalar</button><button data-s="ucb">3B</button><button data-s="parcalar">Parçalar</button><button data-s="sorunlar">Hata kontrol</button><button data-s="cnc">CNC</button></div>
+   <button data-s="plakalar" class="on">Final çizim</button><button data-s="plan" class="gizli" id="planbtn">Plan</button><button data-s="ucb">3B</button><button data-s="parcalar">Parçalar</button><button data-s="sorunlar">Hata kontrol</button></div>
   <div id="s-plan" class="gizli"></div>
   <div id="s-plakalar"></div>
   <div id="s-ucb" class="gizli"><p class="mut">Sürükleyerek döndür, tekerlekle yakınlaştır.</p><canvas id="c3"></canvas></div>
   <div id="s-parcalar" class="gizli"></div>
   <div id="s-sorunlar" class="gizli"></div>
-  <div id="s-cnc" class="gizli"></div>
  </div>
 </main></div>
 <script>
-const AJANLAR=[["Ölçü","Notu / DXF'i yorumlar"],["Tasarım","Tezgahı çizer"],["Damar","Fotoğrafı analiz eder"],["Yerleşim","Plakaya yerleştirir"],["Hata Kontrol","Her adımı denetler"],["CNC","Dosya + kuyruk"]];
+const AJANLAR=[["Ölçü","Notu / DXF'i yorumlar"],["Tasarım","Tezgahı çizer"],["Yerleşim","Parçaları dizer"],["Hata Kontrol","Her adımı denetler"],["Final çizim","DXF dosyasını yazar"]];
 const $=id=>document.getElementById(id), esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const api=async(u,b)=>{const r=await fetch(u,b?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)}:{});const j=await r.json();if(!r.ok)throw new Error(j.hata||r.status);return j};
-const DURUM={gonderildi:"CNC kuyruğunda",bos:"Hazır bekliyor",calisiyor:"Ajanlar çalışıyor",onay_bekliyor:"İnsan onayı gerekiyor",hazir:"CNC'ye hazır",hata:"Hata"};
+const DURUM={bos:"Hazır bekliyor",calisiyor:"Ajanlar çalışıyor",onay_bekliyor:"İnsan onayı gerekiyor",hazir:"Final çizim hazır",hata:"Hata"};
 let olayN=0,olaylar=[],durum="bos",tmr=null,son=null;
 function boruCiz(){const s={};olaylar.forEach(o=>{s[o.ajan]=o});const aktif=durum==="calisiyor"&&olaylar.length?olaylar[olaylar.length-1].ajan:null;
  $("boru").innerHTML=AJANLAR.map(([a,ne])=>{const o=s[a];let c=o?"bitti":"";if(a===aktif)c="aktif";if(o&&/kritik\)|[1-9]\d* kritik/.test(o.mesaj)&&!/\(0 kritik/.test(o.mesaj))c="sorun";
@@ -111,38 +124,38 @@ function boruCiz(){const s={};olaylar.forEach(o=>{s[o.ajan]=o});const aktif=duru
 function logCiz(){$("log").innerHTML=olaylar.map(o=>`<div>${o.t} <b>${esc(o.ajan)}</b> ${esc(o.mesaj)}</div>`).join("")||'<div class="mut">Henüz iş yok.</div>';$("log").scrollTop=1e9}
 async function izle(){const r=await api("/api/olaylar?n="+olayN);olaylar.push(...r.olaylar);olayN=olaylar.length;durum=r.durum;
  $("pill").textContent=DURUM[durum];$("pill").className="pill "+durum;boruCiz();logCiz();
- if(durum==="calisiyor"){tmr=setTimeout(izle,400)}else{$("calistir").disabled=false;await sonucYukle();stokYukle()}}
+ if(durum==="calisiyor"){tmr=setTimeout(izle,400)}else{$("calistir").disabled=false;await sonucYukle()}}
 async function sonucYukle(){const r=await api("/api/sonuc");if(!r.var)return;son=r;$("sonuc").classList.remove("gizli");const o=r.ozet;
- $("kpi").innerHTML=[[o.parca,"parça"],[o.plaka,"plaka"],[o.net+" m²","net parça"],["%"+o.verim,"verim"],[o.estetik!=null?o.estetik.toFixed(2):"—","damar puanı (0–1)"],[o.aday??"—","denenen yerleşim"]].map(([b,s])=>`<div><b>${b}</b><span>${s}</span></div>`).join("");
- $("s-plakalar").innerHTML=r.plakalar.map(p=>`<div class="kart" style="margin-top:12px"><h2 style="text-transform:none;letter-spacing:0;color:var(--ink);font-size:14px">${p.id} — ${p.w}×${p.h} mm ${p.artik?"(artık)":""}</h2><p class="mut">${p.parca} parça · verim %${p.verim} · artık: ${p.artiklar.join(", ")||"yok"} · kırmızı = görüntü işlemenin bulduğu kusur</p>${p.svg}</div>`).join("")||'<p class="mut">Yerleşim yok.</p>';
- $("s-parcalar").innerHTML=`<table><tr><th>Kod</th><th>Tip</th><th>En</th><th>Boy</th><th>Boşluk</th><th>m²</th><th>Damar puanı</th><th>Not</th></tr>${r.parcalar.map(p=>`<tr><td>${p.id}</td><td>${p.tip}</td><td>${p.w}</td><td>${p.h}</td><td>${p.bosluk||""}</td><td>${p.m2}</td><td>${p.damar??""}</td><td>${esc(p.not)}</td></tr>`).join("")}</table>`;
- const so=r.sorunlar;$("s-sorunlar").innerHTML=(so.length?so.map(s=>`<div class="sorun ${s.seviye}"><small>${s.seviye.toUpperCase()} · ${esc(s.kaynak)}</small>${esc(s.mesaj)}</div>`).join(""):'<p class="mut">Sorun bulunmadı.</p>')+
-  (r.durum==="onay_bekliyor"&&!r.spec?`<div class="kart" style="margin-top:12px"><h2>İnsan onayı</h2><p class="mut">Yukarıdaki kritik bulgular ölçüden geliyor. Saha ekibiyle teyit edin; doğruysa devam edin (ajanlar bulguları kayda geçirerek çizim ve CNC dosyalarını üretir).</p><button class="ana" id="devam" style="margin-top:8px">Bulguları gördüm, devam et</button></div>`:"")+
+ $("kpi").innerHTML=[[o.parca,"parça"],[o.plaka,"plaka"],[o.net+" m²","net parça"],["%"+o.verim,"verim"]].map(([b,s])=>`<div><b>${b}</b><span>${s}</span></div>`).join("");
+ const D={"final_cizim.dxf":"Final çizim (DXF)","tezgah_plani.dxf":"Ölçülü çalışma çizimi (DXF)"};
+ $("s-plakalar").innerHTML=(r.dosyalar.length?`<div class="kart" style="margin-top:12px"><h2>İndir</h2>${r.dosyalar.map(f=>{const a=f.split("/").pop();return `<div><a href="/dosya/${f}" download="${esc(a)}">${esc(D[a]||a)}</a></div>`}).join("")}<p class="mut">Kesimden önce kontrol edin. Kırmızı yarım daire: alınlı (45° gönye) kenar.</p></div>`:"")+r.plakalar.map(p=>`<div class="kart" style="margin-top:12px"><h2 style="text-transform:none;letter-spacing:0;color:var(--ink);font-size:14px">${p.id} — ${p.w}×${p.h} mm</h2><p class="mut">${p.parca} parça</p>${p.svg}</div>`).join("")||'<p class="mut">Final çizim henüz hazır değil. Hata kontrol sekmesindeki eksikleri tamamlayın.</p>';
+ $("s-parcalar").innerHTML=`<table><tr><th>Kod</th><th>Tip</th><th>En</th><th>Boy</th><th>Boşluk</th><th>m²</th><th>Not</th></tr>${r.parcalar.map(p=>`<tr><td>${p.id}</td><td>${p.tip}</td><td>${p.w}</td><td>${p.h}</td><td>${p.bosluk||""}</td><td>${p.m2}</td><td>${esc(p.not)}</td></tr>`).join("")}</table>`;
+ const so=r.sorunlar;$("s-sorunlar").innerHTML=((r.sorular||[]).length&&r.durum==="onay_bekliyor"?`<div class="kart" style="margin-top:12px"><h2>Sahadan eksik bilgiler</h2><p class="mut">Ölçüde bulunmayan bilgiler. Gri yazılar yalnızca yazım örneğidir, sahadaki gerçek değeri yazın. Boş bırakılan bilgi eksik sayılır.</p>${r.sorular.map((q,i)=>`<label for="soru${i}" style="display:block;margin-top:10px">${esc(q.soru)}</label><input type="text" id="soru${i}" placeholder="ör. ${esc(q.oneri)}" style="width:100%">`).join("")}<button class="ana" id="cevapla" style="margin-top:12px">Cevapları ekle ve yeniden çalıştır</button></div>`:"")+(so.length?so.map(s=>`<div class="sorun ${s.seviye}"><small>${s.seviye.toUpperCase()} · ${esc(s.kaynak)}</small>${esc(s.mesaj)}</div>`).join(""):'<p class="mut">Sorun bulunmadı.</p>')+
+  (r.durum==="onay_bekliyor"&&!r.spec?`<div class="kart" style="margin-top:12px"><h2>İnsan onayı</h2><p class="mut">Yukarıdaki kritik bulgular ölçüden geliyor. Eksik bilgi varsa soldaki ölçü notuna yazıp ajanları yeniden çalıştırın. Bulgular doğruysa olduğu gibi devam edin (ajanlar bulguları kayda geçirerek çizimi üretir).</p><button id="devam" style="margin-top:8px">Bulguları gördüm, eksiklerle devam et</button></div>`:"")+
   (r.durum==="onay_bekliyor"&&r.spec?`<div class="kart" style="margin-top:12px"><h2>İnsan onayı</h2><p class="mut">Spesifikasyonu düzeltip onaylayın; ajanlar kaldığı yerden devam eder.</p><textarea id="specduz" style="min-height:240px;font-family:ui-monospace,Menlo,monospace">${esc(JSON.stringify(r.spec,null,2))}</textarea><button class="ana" id="onayla" style="margin-top:8px">Düzeltildi, devam et</button></div>`:"");
+ if($("cevapla"))$("cevapla").onclick=()=>{const c=r.sorular.map((q,i)=>$("soru"+i).value.trim()).filter(Boolean);$("metin").value=($("metin").value.trim()+"\n"+c.join("\n")).trim();$("calistir").click()};
  if($("devam"))$("devam").onclick=async()=>{await api("/api/onayla",{});basla()};
- $("planbtn").classList.toggle("gizli",!r.plan);if(r.plan)$("s-plan").innerHTML=`<div class="kart" style="margin-top:12px"><h2 style="text-transform:none;letter-spacing:0;color:var(--ink);font-size:14px">Tezgah planı — Leica ölçüsünden</h2><p class="mut">Mavi: Disto nokta numaraları · kırmızı kesikli: ek yerleri · tezgah_plani.dxf olarak CNC sekmesinde</p>${r.plan}</div>`;
+ $("planbtn").classList.toggle("gizli",!r.plan);if(r.plan)$("s-plan").innerHTML=`<div class="kart" style="margin-top:12px"><h2 style="text-transform:none;letter-spacing:0;color:var(--ink);font-size:14px">Tezgah planı — Leica ölçüsünden</h2><p class="mut">Mavi: Disto nokta numaraları · kırmızı kesikli: ek yerleri · tezgah_plani.dxf olarak Final çizim sekmesinde</p>${r.plan}</div>`;
  if($("onayla"))$("onayla").onclick=async()=>{try{const spec=JSON.parse($("specduz").value);await api("/api/onayla",{spec,metin:$("metin").value});basla()}catch(e){alert(e.message)}};
- const kuyruk=await api("/api/kuyruk");
- $("s-cnc").innerHTML=`<div class="kart" style="margin-top:12px"><h2>Üretim dosyaları</h2>${r.dosyalar.map(f=>`<div><a href="/dosya/${f}" target="_blank">${esc(f.split("/").pop())}</a></div>`).join("")||'<p class="mut">Henüz yok.</p>'}
-  <button class="ana" id="gonder" style="margin-top:12px" ${r.durum==="hazir"?"":"disabled"}>CNC kuyruğuna gönder</button><div class="mut" style="margin-top:6px">${r.durum==="hazir"?"Hata ajanı onayladı.":r.durum==="gonderildi"?"Bu iş makine kuyruğunda.":"Kritik sorunlar çözülmeden gönderilemez."}</div></div>
-  <div class="kart" style="margin-top:12px"><h2>Makine kuyruğu</h2>${kuyruk.map(k=>`<div class="plk"><div><b>${k.is}</b><span>${k.zaman} · ${k.plakalar.length} plaka · ${k.durum}</span></div></div>`).join("")||'<p class="mut">Kuyruk boş.</p>'}</div>`;
- if($("gonder"))$("gonder").onclick=async()=>{const g=await api("/api/gonder",{});alert("Kuyruğa bırakıldı:\n"+g.hedef);durum="gonderildi";$("pill").textContent=DURUM[durum];$("pill").className="pill "+durum;sonucYukle();stokYukle()};
  uc=r.uc_boyut;ciz3();
- if(r.durum==="onay_bekliyor")document.querySelector('[data-s=sorunlar]').click();else if(r.plan)document.querySelector('[data-s=plan]').click()}
+ if(r.durum==="onay_bekliyor")document.querySelector('[data-s=sorunlar]').click();else document.querySelector(r.durum==="hazir"?'[data-s=plakalar]':'[data-s=sorunlar]').click()}
 document.querySelectorAll("#sekme button").forEach(b=>b.onclick=()=>{document.querySelectorAll("#sekme button").forEach(x=>x.classList.toggle("on",x===b));
- ["plan","plakalar","ucb","parcalar","sorunlar","cnc"].forEach(s=>$("s-"+s).classList.toggle("gizli",s!==b.dataset.s));if(b.dataset.s==="ucb")ciz3()});
+ ["plan","plakalar","ucb","parcalar","sorunlar"].forEach(s=>$("s-"+s).classList.toggle("gizli",s!==b.dataset.s));if(b.dataset.s==="ucb")ciz3()});
 $("pill").onclick=null;
 const dosyaB64=f=>new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result.split(",")[1]);fr.readAsDataURL(f)});
+let kalipMetni="";
+async function kalipGetir(zorla){$("hata1").textContent="";try{const f=$("dxf").files[0];if(!f)throw new Error("Önce 2D lazer çizimini (DXF) seçin");
+ const k=await api("/api/sablon",{dxf_b64:await dosyaB64(f)});if($("dxf").files[0]!==f)return;
+ $("olcusvg").innerHTML=k.svg;$("olcukart").classList.remove("gizli");
+ const m=$("metin").value.trim();if(!m||m===kalipMetni){$("metin").value=k.sablon;kalipMetni=k.sablon.trim();$("kalipbilgi").textContent="Kalıp bu çizime göre hazırlandı. ___ yerlerini doldurun; # sonrası yalnızca ipucudur."}
+ else if(zorla){$("metin").value=m+"\n\n"+k.sablon;$("kalipbilgi").textContent="Kalıp, yazdığınız notların altına eklendi."}
+ else $("kalipbilgi").textContent="Notlarınız korundu. Bu çizimin kalıbını eklemek için düğmeye basın."}
+ catch(e){$("olcukart").classList.add("gizli");$("hata1").textContent=e.message}}
+$("dxf").onchange=()=>{if($("dxf").files[0])kalipGetir(false)};$("kalip").onclick=()=>kalipGetir(true);
 async function basla(){olayN=0;olaylar=[];$("calistir").disabled=true;clearTimeout(tmr);izle()}
-$("calistir").onclick=async()=>{$("hata1").textContent="";try{const v={metin:$("metin").value,otomatik_gonder:$("oto").checked};const f=$("dxf").files[0];if(f){v.dxf_b64=await dosyaB64(f);v.dxf_ad=f.name}
+$("calistir").onclick=async()=>{$("hata1").textContent="";try{const v={metin:$("metin").value};const f=$("dxf").files[0];if(!f)throw new Error("Önce 2D lazer çizimini (DXF) seçin");v.dxf_b64=await dosyaB64(f);v.dxf_ad=f.name;
  await api("/api/calistir",v);basla()}catch(e){$("hata1").textContent=e.message}};
-async function stokYukle(){const s=await api("/api/stok");$("stok").innerHTML=s.map(p=>`<div class="plk">${p.foto?`<img src="/dosya/${p.foto}">`:'<div class="bos"></div>'}<div><b>${esc(p.id)}</b><span>${p.w}×${p.h} mm${p.artik?" · artık":""}${p.foto?" · fotoğraflı":""}</span></div><button class="kucuk" data-sil="${esc(p.id)}">Sil</button></div>`).join("")||'<p class="mut">Stok boş.</p>';
- document.querySelectorAll("[data-sil]").forEach(b=>b.onclick=async()=>{await api("/api/stok/sil",{id:b.dataset.sil});stokYukle()})}
-async function plakaEkle(demo){$("hata2").textContent="";try{const v={id:$("pid").value.trim(),w:+$("pw").value,h:+$("ph").value,artik:$("partik").checked,demo_foto:demo};
- const f=$("pfoto").files[0];if(!demo&&f)v.foto_b64=await dosyaB64(f);await api("/api/stok/ekle",v);$("pid").value="";stokYukle()}catch(e){$("hata2").textContent=e.message}}
-$("pekle").onclick=()=>plakaEkle(false);$("pdemo").onclick=()=>plakaEkle(true);
-$("kaydet").onclick=async()=>{await api("/api/ayar",{sicak_klasor:$("sicak").value})};
-api("/api/ayar").then(a=>$("sicak").value=a.sicak_klasor||"");stokYukle();boruCiz();
+boruCiz();
 api("/api/olaylar?n=0").then(r=>{if(r.olaylar.length){olaylar=r.olaylar;olayN=olaylar.length;durum=r.durum;$("pill").textContent=DURUM[durum];$("pill").className="pill "+durum;boruCiz();logCiz();if(durum==="calisiyor")izle();else sonucYukle()}});
 // ── 3B görünüm ──
 let uc=[],yaw=-0.6,pitch=0.8,zoom=1;const cv=$("c3"),cx=cv.getContext("2d");

@@ -20,10 +20,10 @@ def tek_is(leica_dxf: str, mimar: str, cikti: str | None = None, plaka=(3270, 14
     if mimar.lower().endswith(".dwg"):
         from .dwg import dxfe_cevir
         mimar = dxfe_cevir(mimar)
-    o = oku(leica_dxf)
     if not metin:
         yan = os.path.join(os.path.dirname(leica_dxf), os.path.splitext(os.path.basename(leica_dxf))[0] + "_not.txt")
         metin = open(yan, encoding="utf-8").read() if os.path.exists(yan) else ""
+    o = oku(leica_dxf, metin)
     kenarlari_uygula(o, metin)
     bosluklari_yerlestir(o, metin)
     pl = K.not_ayarlari(metin)["plaka"]

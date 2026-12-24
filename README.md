@@ -54,6 +54,10 @@ eksik bilgiyi sorar; tüm geometri ve kesim dosyaları test edilmiş determinist
 
 ## Masaüstü uygulaması (ajan orkestrası)
 
+Ekran şu an yalnızca **2D lazer çizimi (DXF) + notlar → final çizim (DXF)** akışını gösterir. Plaka stoğu, plaka fotoğrafı,
+G-kodu ve makine kuyruğu bu akışta kullanılmaz (`Baglam.sade=True`); kodları ileride açılabilsin diye durur.
+Plaka ölçüsü nota yazılır (`plaka 3200x1600`, kullanılabilir net alan), yazılmazsa 3200×1600 alınır ve uyarı verilir.
+
 ```bash
 .venv/bin/python mermer_ai.py            # masaüstü penceresi
 .venv/bin/python mermer_ai.py --sunucu   # pencere yok; atölyedeki başka bilgisayarlardan tarayıcıyla
@@ -74,7 +78,7 @@ Claude için: `ant auth login` (ya da `ANTHROPIC_API_KEY`). Model `claude-opus-5
 
 Disto'nun 2D DXF'i (metre, nokta numaralı tek kontur) doğrudan okunur: birim mm'ye çevrilir, açık kontur
 kapatılıp işaretlenir, sivri köşe / ince boğaz bulunur, plakadan büyük L/U tezgah içbükey köşelerden en kısa
-ek boyuyla bölünür ve `tezgah_plani.dxf` (kontur, parçalar, ek yerleri, kenar ölçüleri, nokta no.) çizilir.
+ek boyuyla bölünür ve `tezgah_plani.dxf` mimarın katman düzeninde (0, 45, DIMENS, LEICA_*) lazer noktalarının üstüne çizilir.
 ODA File Converter kuruluysa aynı plan DWG olarak da yazılır.
 
 ## Mimar kuralları ve doğrulama
@@ -85,11 +89,17 @@ Tüm kurallar, kanıtları ve sınama sonuçları: [MIMAR_KURALLARI.md](MIMAR_KU
 `mermer/leica_kural.py`: mimarın DWG'si ile karşılaştırılarak çıkarılan kurallar:
 1. **Geçiş çizgisi:** Kendi üzerine kapanan alt döngüler ayrı tezgahtır; aradaki uzun çizgi operatörün geçişidir.
 2. **Referans noktası:** Düz kenarda tek noktalık V girinti kenar değil, işarettir.
-3. **Diklik:** Pahlar köşeye çevrilir, kenarlar eksene ve ölçü noktalarının ortalamasına oturur.
+3. **Kenarlar:** Pahlar köşeye çevrilir, kenarlar ölçülen gerçek eğimiyle çizilir; ön kenarlar ve ek yerleri `mermer/mimar.py` ile bulunur.
 4. **Boşluklar:** Eviye/ocak ölçüsü nottan (`eviye 684x384 r10`) gelir, yeri iki referans noktasının ortasıdır.
 
 `python -m mermer.dogrula <leica.dxf> <mimar.dwg>` sistemin çizimini mimarınkiyle Leica nokta numaraları
-üzerinden hizalayıp karşılaştırır (örtüşme %, en büyük sapma, boşluk konumu, görsel). DWG okumak için LibreDWG gerekir.
+üzerinden hizalayıp karşılaştırır (örtüşme %, en büyük sapma, boşluk konumu, görsel). Bu komut DWG için LibreDWG ister; `python -m mermer.dwgoku <dosya.dwg>` ek program olmadan okur.
+
+`final_cizim.dxf` (`mermer/final.py`) mimarın düzeninde tek kesim çizimidir. `python -m mermer.final_dogrula` örnek işleri
+mimarın final parçalarıyla karşılaştırır.
+
+El yazısı ölçü kağıdı da nota aktarılabilir (soldan/üstten priz, iki ucu farklı panel, `kalınlık düş`, duvar payı, ayak, ek tezgah):
+örnekler `examples/gizea/`, satırların listesi [MIMAR_KURALLARI.md](MIMAR_KURALLARI.md). Eviye/ocak kesim ölçüsü yazılmamışsa delik açılmaz, yeri kesik çizgiyle gösterilir ve onay istenir.
 
 ## Yol haritası
 

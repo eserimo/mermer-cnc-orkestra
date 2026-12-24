@@ -1,0 +1,21 @@
+İş adı: Gizea Çeşme 2 - 1. kat
+duvar payı 5 mm
+ön taşma 10
+# sol uç açık: +2 cm ve alınlı
+açık uç: 16-17
+taşma 16-17: 20
+alın şeridi 38 mm
+eviye kenar 18-1 soldan 1200 dolap 900
+ocak 560x490 r5 kenar 2-3 sağdan 20 dolap 565 sola 60
+arka çıta yok
+tezgah arası 62,7 cm
+kalınlık düş 3,8 cm
+panel yok: 4-5
+panel 9-14: 2700
+panel yüksekliği 9-14: 62,7-62,7 cm
+panel 6-8: 1175
+panel yüksekliği 6-8: 62,7-63 cm
+priz 2'li duvar 9-14 soldan 300 üstten 325
+priz 3'lü duvar 9-14 soldan 2205 üstten 345
+# kağıttaki "KAT-1" ek parçası: sol ve ön kenarı alınlı
+ek tezgah 600x435 alın ön sol

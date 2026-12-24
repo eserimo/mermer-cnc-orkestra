@@ -43,6 +43,7 @@ class Baglam:
     log: list = field(default_factory=list)
     leica: object = None           # LeicaOlcu (ham Disto ölçüsü)
     ekler: list = field(default_factory=list)
+    sade: bool = False             # yalnız 2D ölçü + not -> final çizim (stok, fotoğraf ve makine dosyası yok)
     onayli: bool = False           # insan, ölçü bulgularını görüp devam dedi
 
 
@@ -123,11 +124,12 @@ class OlcuAjani(Ajan):
             self.bilgi("Leica / mimar DXF'i okunuyor")
             from .dxf_import import import_dxf
             from . import leica
-            ad = os.path.splitext(os.path.basename(b.girdi_dxf))[0]
+            is_adi = re.search(r"^\s*(?:iş|is)\s*ad[ıi]\s*[:=]\s*(\S[^\n]*)", b.girdi_metin or "", re.I | re.M)
+            ad = is_adi.group(1).strip() if is_adi else os.path.splitext(os.path.basename(b.girdi_dxf))[0]
             ham = leica.ham_leica_mi(b.girdi_dxf)
             b.parts = [] if ham else import_dxf(b.girdi_dxf)
             if ham or (not b.parts and leica.leica_mi(b.girdi_dxf)):
-                b.leica = leica.oku(b.girdi_dxf)
+                b.leica = leica.oku(b.girdi_dxf, b.girdi_metin or "")
                 leica.kenarlari_uygula(b.leica, b.girdi_metin or "")
                 leica.bosluklari_yerlestir(b.leica, b.girdi_metin or "")
                 b.spec = {"proje": ad, "_dxf": True, "_leica": True, "tezgahlar": []}
@@ -157,38 +159,57 @@ class TasarimAjani(Ajan):
     ad = "Tasarım"
     def calis(self, b: Baglam):
         if b.leica is not None:
-            from .leica import tasarla, aksesuarlar
-            from .model import Part, ALIN, SUPURGELIK
+            from .leica import tasarla, aksesuarlar, paneller, ek_tezgah
+            from .model import Part, ALIN, SUPURGELIK, YAN_PANEL
             from .plan import plan_ciz, dwg_yaz
-            from shapely.geometry import Polygon as _P
+            from shapely.geometry import Polygon as _P, LineString
             sl = max(b.stok, key=lambda s: s.w * s.h)
             parcalar, ek_top, cizgiler = tasarla(b.leica, sl.w - 2 * b.trim, sl.h - 2 * b.trim)
-            parcalar.sort(key=lambda p: (-round(p.bounds[3], -2), p.bounds[0]))
+            sira = sorted(range(len(parcalar)), key=lambda i: (-round(parcalar[i].bounds[3], -2), parcalar[i].bounds[0]))
+            acilar = [b.leica.parca_teta[i] for i in sira]; parcalar = [parcalar[i] for i in sira]
+            alinlar = [LineString([x, y]) for tt in b.leica.kenarlar for x, y, tur in tt if tur == "alin"]
+            bekleyen = [(tur, _P([*yan[0], *yan[1][::-1]])) for tur, yan, _ in b.leica.bekleyen]
+            for tur, g in bekleyen:
+                if not any(p.contains(g.buffer(-25, join_style=2)) for p in parcalar):      # çanak dolabın yanlarından en az bu kadar içeridedir
+                    b.sorunlar.append(Sorun("kritik", self.ad, f"{tur.capitalize()} dolabı tezgah ekine denk geliyor; kesim ölçüsünü yazın ya da ek yerini değiştirin ('uzun parça 3081')"))
             b.parts, kayit = [], []
             for i, p in enumerate(parcalar, 1):
                 from shapely import affinity as _af
-                q = _af.rotate(p, -b.leica.teta, origin=(0, 0))        # parçayı kendi eksenine çevir (sıkı kutu)
+                q = _af.rotate(p, -acilar[i - 1], origin=(0, 0))        # parçayı kendi eksenine çevir (sıkı kutu)
+                al = [s for a in alinlar for g in [a.intersection(p.exterior.buffer(0.5))]
+                      for s in getattr(g, "geoms", [g]) if s.geom_type == "LineString" and s.length > 30]
+                al = [_af.rotate(s, -acilar[i - 1], origin=(0, 0)) for s in al]
                 pt = Part(f"T{i}", TEZGAH, _P(q.exterior), [_P(r) for r in q.interiors], 20, False,
-                          f"Leica kontur parçası {i}").normalized()
+                          f"Leica kontur parçası {i}", al,
+                          [(tur, _af.rotate(g.intersection(p), -acilar[i - 1], origin=(0, 0))) for tur, g in bekleyen if p.contains(g.centroid)]).normalized()
+                for tur, _ in pt.bekleyen: pt.not_ += f"; {tur} kesimi bekliyor"
                 b.parts.append(pt); kayit.append({"id": pt.id, "poly": p, "w": pt.w, "h": pt.h})
+            for j, t in enumerate(b.leica.ayar.get("ek_tezgah") or (), 1):       # lazerde olmayan, kağıttan gelen küçük tezgahlar
+                g, kn = ek_tezgah(t)
+                b.parts.append(Part(f"E{j}", TEZGAH, g, [], 20, False, "Ek tezgah (not)", [s for _, s in kn]))
             # mimarın kesim listesindeki gibi: alın şeritleri ve arka çıtalar
             for j, (tip, uz, en, ad) in enumerate(aksesuarlar(b.leica, sl.w - 2 * b.trim), 1):
-                b.parts.append(Part(f"{'A' if tip == 'alin' else 'C'}{j}", ALIN if tip == "alin" else SUPURGELIK,
-                                    _P([(0, 0), (uz, 0), (uz, en), (0, en)]), [], 20, False, ad))
+                b.parts.append(Part(f"{ {'alin': 'A', 'serit': 'S'}.get(tip, 'C') }{j}".replace(" ", ""), ALIN if tip == "alin" else SUPURGELIK,
+                                    _P([(0, 0), (uz, 0), (uz, en), (0, en)]), [], 20, False, ad,
+                                    [LineString([(0, 0), (uz, 0)])] if tip == "alin" else []))
+            for j, (g, ad) in enumerate(paneller(b.leica, sl.w - 2 * b.trim, cizgiler), 1):
+                b.parts.append(Part(f"P{j}", YAN_PANEL, _P(g.exterior), [_P(r) for r in g.interiors], 20, False, ad).normalized())
+            if b.leica.ayar.get("panel_mm"):
+                b.sorunlar.append(Sorun("uyari", self.ad, ("Duvar panellerinde yalnız nota yazılan pencere ve priz delikleri var; eksik olmadığını kontrol edin" if b.leica.ayar.get("kesik") or b.leica.ayar.get("kesik_sol") or b.leica.ayar.get("pencere") else "Notta pencere ve priz yok, duvar panelleri dolu çizildi; varsa nota ekleyin") + ". Pencerenin çevre parçaları (yan, alt, üst) çizilmez, 'ek parça' ile yazılır"))
             b.ekler = cizgiler
             b.plan_parcalar = parcalar
             os.makedirs(b.cikti_dizin, exist_ok=True)
             plan = os.path.join(b.cikti_dizin, "tezgah_plani.dxf")
             plan_ciz(b.leica.kontur, kayit, cizgiler, b.leica.noktalar, b.leica.numaralar, plan, b.spec.get("proje", ""),
-                     kenarlar=b.leica.kenarlar, ayar=b.leica.ayar)
+                     kenarlar=b.leica.kenarlar, ayar={**b.leica.ayar, "bosluklar": [t for _, t in b.leica.bosluklar]}, cizgiler=b.leica.cizgiler, bekleyen=b.leica.bekleyen)
             b.dosyalar_plan = [plan]
             dwg = dwg_yaz(plan)
             if dwg:
                 b.dosyalar_plan.append(dwg)
             else:
                 b.sorunlar.append(Sorun("bilgi", self.ad, "DWG yazılmadı: ODA File Converter kurulu değil. tezgah_plani.dxf AutoCAD'de açılıp DWG kaydedilebilir."))
-            n_t = len(parcalar)
-            self.bilgi(f"{len(b.leica.tezgahlar)} tezgah {n_t} parçaya bölündü, {len(b.parts) - n_t} alın/çıta şeridi eklendi, toplam ek {ek_top:.0f} mm; plan çizimi hazır")
+            n_ek = len(b.leica.ayar.get("ek_tezgah") or ()); n_t = len(parcalar) + n_ek
+            self.bilgi(f"{len(b.leica.tezgahlar) + n_ek} tezgah {n_t} parçaya bölündü, {len(b.parts) - n_t} alın/çıta şeridi eklendi, toplam ek {ek_top:.0f} mm; plan çizimi hazır")
             return
         if b.spec.get("_dxf"):
             self.bilgi("Parçalar DXF'ten geldi, tasarım atlandı"); return
@@ -228,6 +249,10 @@ class YerlesimAjani(Ajan):
     def calis(self, b: Baglam):
         from .goruntu import bolge_puani
         from shapely.geometry import Polygon
+        if b.sade and b.stok:                     # stok yok: aynı ölçüden yeteri kadar plaka varsayılır
+            w, h = b.stok[0].w, b.stok[0].h
+            n = max(3, math.ceil(2 * sum(p.w * p.h for p in b.parts) / (w * h)) + 1)
+            b.stok = [type(b.stok[0])(f"Plaka {i}", w, h) for i in range(1, n + 1)]
         en_iyi, sayi = None, 0
         for aday in adaylar(b.parts, b.stok, b.kerf, b.trim):
             sayi += 1
@@ -254,6 +279,8 @@ class YerlesimAjani(Ajan):
             if en_iyi is None or skor < en_iyi[0]:
                 en_iyi = (skor, aday, est, detay)
         if en_iyi is None:
+            if b.sade:
+                raise RuntimeError(f"Parçalar {b.stok[0].w:.0f}×{b.stok[0].h:.0f} plakaya sığmadı; nota gerçek plaka ölçüsünü yazın (ör. 'plaka 3400x2000')")
             raise RuntimeError("Hiçbir yerleşim bulunamadı: plaka stoğu yetersiz ya da parça plakadan büyük")
         _, aday, est, detay = en_iyi
         b.layouts, b.estetik = aday["layouts"], {"ortalama": round(est, 3), "parca": detay, "aday_sayisi": sayi,
@@ -303,6 +330,10 @@ class HataAjani(Ajan):
                 if min(p.w, p.h) < 30:
                     yeni.append(Sorun("uyari", self.ad, f"{p.id}: {min(p.w, p.h):.0f} mm şerit — kesimde kırılma riski"))
                 for c in p.cutouts:
+                    if p.tip == "yan_panel" and p.outline.buffer(-20).contains(c):
+                        if not p.outline.buffer(-40).contains(c):      # paneldeki küçük priz deliği: ölçü sahadan, yalnız uyar
+                            yeni.append(Sorun("uyari", self.ad, f"{p.id}: priz deliği ile kenar ya da kertik arasında {p.outline.exterior.distance(c):.0f} mm taş kalıyor; kesimde dikkat"))
+                        continue
                     if not p.outline.buffer(-40).contains(c):
                         yeni.append(Sorun("kritik", self.ad, f"{p.id}: boşluk kenara 40 mm'den yakın",
                                           {"ajan": "Tasarım", "islem": "bosluk_ortala"}))
@@ -357,11 +388,22 @@ class CncAjani(Ajan):
         from .report import write_report
         os.makedirs(b.cikti_dizin, exist_ok=True)
         b.dosyalar = []
+        if b.sade:
+            from .final import final_ciz
+            final = f"{b.cikti_dizin}/final_cizim.dxf"
+            final_ciz(b.layouts, final, b.spec.get("proje", ""), ["KIRMIZI YARIM DAIRE: ALIN (45 DERECE GONYE)"])
+            b.dosyalar = [final] + getattr(b, "dosyalar_plan", [])
+            self.bilgi("Final çizim yazıldı"); return
         kal = b.parts[0].kalinlik if b.parts else 20
         for l in b.layouts:
             d, g = f"{b.cikti_dizin}/plaka_{l.slab.id}.dxf", f"{b.cikti_dizin}/plaka_{l.slab.id}.nc"
             export_dxf(l, d); export_gcode(l, g, kalinlik=kal)
             b.dosyalar += [d, g]
+        if b.leica is not None:
+            from .final import final_ciz
+            final = f"{b.cikti_dizin}/final_cizim.dxf"
+            final_ciz(b.layouts, final, b.spec.get("proje", ""), ["KIRMIZI YARIM DAIRE: ALIN (45 DERECE GONYE)"])
+            b.dosyalar.insert(0, final)
         b.dosyalar += getattr(b, "dosyalar_plan", [])
         rapor = f"{b.cikti_dizin}/rapor.html"
         write_report(rapor, b.spec.get("proje", "İş"), b.parts, b.layouts,
