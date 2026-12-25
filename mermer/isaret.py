@@ -331,7 +331,8 @@ def durum(yol: str, metin: str) -> dict:
             msg = f"Eğik duvar {', '.join('-'.join(c['k']) for c in cizgi)} tezgahla birleşmiyor. Yanındaki kenar oraya kadar taşıyorsa o kenara tıklayıp payını \"Dışarı +\" ile yazın"
         if msg not in hata: hata.append(msg)
     kesim = [{"tur": t["tur"], "yol": list(g.exterior.coords), "yazi": next((o["yazi"] for o in ogeler if o["tur"] in ("eviye", "ocak") and _yalin(o["yazi"]).endswith(_yalin(t["ad"]))), None)} for g, t in L.bosluklar]
-    bek = [{"tur": t, "yol": [*y[0], *y[1][::-1]]} for t, y, _ in L.bekleyen]
+    olcusuz = [o for o in ogeler if o["tur"] in ("eviye", "ocak") and not o.get("w")]      # motor bekleyenleri not sırasıyla ekler
+    bek = [{"tur": t, "yol": [*y[0], *y[1][::-1]], "yazi": olcusuz[i]["yazi"] if len(olcusuz) == len(L.bekleyen) and olcusuz[i]["tur"] == t else None} for i, (t, y, _) in enumerate(L.bekleyen)]
     yerler = leica._isaret_cifti(L) + [f"{y['refler'][0]}-{y['refler'][1]}" for k, t in enumerate(L.tezgahlar)
                                        for y in K.referans_yuvalari([r for r in L.referanslar if r["tezgah"] == k], Polygon(max(getattr(t, "geoms", [t]), key=lambda g: g.area).exterior))]
     panel = ay["panel_mm"] + ay["kalinlik_dus"] if ay["panel_mm"] else 0

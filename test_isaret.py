@@ -232,3 +232,16 @@ def test_sunucu_ucu():
     b64 = lambda v: base64.b64encode(v).decode()
     with pytest.raises(ValueError, match="geçerli bir DXF değil"): sunucu.isaretle({"dxf_b64": b64(b"bu bir dxf degil"), "metin": ""})
     with pytest.raises(ValueError, match="ham lazer ölçümü değil"): sunucu.isaretle({"dxf_b64": b64(open("examples/esma/esma_mimar.dxf", "rb").read()), "metin": ""})
+
+
+def test_birak_sonra_olcu_sec():
+    """Ekranda eviye önce yerine bırakılır, ölçüsü sonra seçilir: ölçüsüzken satırıyla birlikte bekler, seçilince aynı ortada kesilir."""
+    e = Ekran("examples/gizea/gizea1_2d.dxf").uclar(k16_17=False, k6_7=False)
+    on = max((k for k in e.durum()["kenarlar"] if k["on"] and k["sec"] and not k["basamak"]), key=lambda k: k["u"]); orta = round(on["u"] / 2)
+    e.ekle("eviye", on["ad"], yan="soldan", bas=orta); d = e.durum(); yazi = d["ogeler"][0]["yazi"]
+    assert [b["yazi"] for b in d["bekleyen"]] == [yazi] and not d["kesimler"]
+    e.yap(**{"is": "degistir", "yazi": yazi, "oge": {"tur": "eviye", "kenar": on["ad"], "yan": "soldan", "bas": orta, "w": 500, "h": 400, "r": 10, "montaj": "alttan"}}); d = e.durum()
+    assert not d["bekleyen"] and len(d["kesimler"]) == 1 and d["kesimler"][0]["yazi"] == d["ogeler"][0]["yazi"]
+    yol = d["kesimler"][0]["yol"]; m = [(min(p[i] for p in yol) + max(p[i] for p in yol)) / 2 for i in (0, 1)]
+    s, g = on["sol"], on["sag"]; L = ((g[0] - s[0]) ** 2 + (g[1] - s[1]) ** 2) ** .5
+    assert abs(((m[0] - s[0]) * (g[0] - s[0]) + (m[1] - s[1]) * (g[1] - s[1])) / L - orta) < 2

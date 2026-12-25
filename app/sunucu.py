@@ -255,6 +255,10 @@ def plaka_ekle(v):
     return kayit
 
 
+# Wi-Fi'den (MERMER_AG=1) gelen cihaz yalnız çizim hazırlar; ayar, stok ve CNC'ye gönderme bu bilgisayarda kalır
+AGDAN_ACIK = {"/api/calistir", "/api/sablon", "/api/isaret", "/api/onayla"}
+
+
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
 
@@ -275,8 +279,8 @@ class H(BaseHTTPRequestHandler):
         u = urlparse(self.path); p = u.path
         if p == "/":
             return self._dosya(os.path.join(KOK, "app", "ui.html"), "text/html; charset=utf-8")
-        if p == "/isaret.js":
-            return self._dosya(os.path.join(KOK, "app", "isaret.js"), "text/javascript; charset=utf-8")
+        if p in ("/isaret.js", "/bosluk.js"):
+            return self._dosya(os.path.join(KOK, "app", p[1:]), "text/javascript; charset=utf-8")
         if p == "/api/olaylar":
             from urllib.parse import parse_qs
             n = int(parse_qs(u.query).get("n", ["0"])[0])
@@ -305,8 +309,11 @@ class H(BaseHTTPRequestHandler):
 
     def do_POST(self):
         n = int(self.headers.get("Content-Length", 0))
-        v = json.loads(self.rfile.read(n) or b"{}")
         p = urlparse(self.path).path
+        if self.client_address[0] != "127.0.0.1" and (p not in AGDAN_ACIK or n > 40_000_000):
+            self.close_connection = True
+            return self._json({"hata": "Bu işlem yalnız ana bilgisayardan yapılır"}, 403)
+        v = json.loads(self.rfile.read(n) or b"{}")
         try:
             if p == "/api/calistir":
                 if Durum.ork and Durum.ork.durum == "calisiyor":
@@ -346,7 +353,18 @@ class H(BaseHTTPRequestHandler):
         self._json({"hata": "bulunamadı"}, 404)
 
 
-def baslat(port=0):
-    srv = ThreadingHTTPServer(("127.0.0.1", port), H)
+class Sunucu(ThreadingHTTPServer):
+    gelen = set()
+
+    def verify_request(self, request, client_address):
+        """Ağdan ilk kez bağlanan cihazı yazar: telefon buraya ulaşıyor mu, görülsün."""
+        ip = client_address[0]
+        if ip != "127.0.0.1" and ip not in self.gelen:
+            self.gelen.add(ip); print("Ağdan bağlanan cihaz:", ip, flush=True)
+        return True
+
+
+def baslat(port=0, ag=False):
+    srv = Sunucu(("0.0.0.0" if ag else "127.0.0.1", port), H)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv, f"http://127.0.0.1:{srv.server_address[1]}/"
