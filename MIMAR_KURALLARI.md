@@ -110,8 +110,12 @@ duvar payı 5 mm                    (duvar kenarları ve uçlar; yazılmazsa duv
 kalınlık düş 3,8 cm                (bütün panel yüksekliklerinden düşülür; kağıtta dolap üstünden ölçülmüşse)
 panel yüksekliği 8-12: 63,2-62,7 cm    (sol ve sağ uç farklı: üstü eğik panel)
 priz 4'lü duvar 8-12 soldan 2350 üstten 340   (kağıttaki gibi; yuvarlak kasaların soluna ve üstüne. Tek delik 51x63, her ek kasa +71 mm)
+priz 2'li duvar 8-12 soldan 300 tezgahtan 200   (yükseklik tezgahtan ölçüldüyse)
+pencere 643 duvar 8-12 soldan 1200 tezgahtan 285   (pencerenin sol kenarı panelin sol ucundan; `tezgahtan` yoksa tezgaha kadar iner)
+davlumbaz 700 duvar 8-12 soldan 900   (davlumbazın sol kenarı panelin sol ucundan)
 kertik 45x315 duvar 9-12 soldan 0  (panelin üst kenarından oyuk: en x derinlik)
 cila duvar 15-19 sol üst 212       (görünen panel kenarı; `üst 212` = üst kenarın soldan 212 mm'si)
+eviye 760x440 r15 alttan kenar 2-5 soldan 1160 ortası   (dolap yerine eviyenin ortası ölçüldüyse)
 eviye kenar 2-5 soldan 600 dolap 1125   (kesim ölçüsü yazılmazsa delik açılmaz, dolabın yeri kesik çizgiyle gösterilir ve onay istenir)
 ocak 560x490 r5 kenar 18-19 sağdan 20 dolap 565 sola 60
 alın 17-18: 155 mm                 (bu kenarın alnı şeritten değil, ayrı parçadan)

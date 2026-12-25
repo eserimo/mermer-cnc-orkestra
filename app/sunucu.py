@@ -1,6 +1,6 @@
 """Yerel uygulama sunucusu: arayüz (ui.html) + JSON API. Masaüstü penceresi bunun üstünde açılır."""
 from __future__ import annotations
-import base64, json, mimetypes, os, sys, threading, time
+import base64, contextlib, json, mimetypes, os, sys, tempfile, threading, time
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, unquote
 
@@ -141,16 +141,40 @@ def sonuc_json():
 
 def sablon_hazirla(veri):
     """Seçilen lazer çizimine göre not kalıbı ve numaralı önizleme (iş başlatmaz)."""
-    import tempfile
     from mermer import leica
+    with olcu_dosyasi(veri) as yol:
+        L = leica.oku(yol, "")
+    return {"sablon": leica.sablon(L), "svg": olcu_svg(L)}
+
+
+@contextlib.contextmanager
+def olcu_dosyasi(veri):
+    """Tarayıcıdan gelen lazer çizimini geçici dosyaya yazar; ham lazer ölçümü değilse durur."""
+    import ezdxf
+    from mermer import leica
+    if not veri.get("dxf_b64"):
+        raise ValueError("Önce 2D lazer çizimini (DXF) seçin")
     with tempfile.TemporaryDirectory() as d:
         yol = os.path.join(d, "olcu.dxf")
         with open(yol, "wb") as f:
             f.write(base64.b64decode(veri["dxf_b64"]))
-        if not leica.ham_leica_mi(yol):
+        try:
+            ham = leica.ham_leica_mi(yol)
+        except (OSError, ezdxf.DXFError, UnicodeError):
+            raise ValueError("Dosya açılamadı: geçerli bir DXF değil. Leica'nın 2D DXF dosyasını yeniden kaydedip seçin") from None
+        if not ham:
             raise ValueError("Bu dosya ham lazer ölçümü değil: Leica 3D Disto'nun 2D DXF dosyasını seçin")
-        L = leica.oku(yol, "")
-    return {"sablon": leica.sablon(L), "svg": olcu_svg(L)}
+        yield yol
+
+
+def isaretle(veri):
+    """İşaretleme ekranı: seçim varsa nota yazar, sonra notun çizimdeki halini döner (iş başlatmaz)."""
+    from mermer import isaret
+    metin = veri.get("metin", "")
+    with olcu_dosyasi(veri) as yol:
+        if veri.get("islem"):
+            metin = isaret.uygula(yol, metin, veri["islem"])
+        return isaret.durum(yol, metin)
 
 
 def olcu_svg(L):
@@ -251,6 +275,8 @@ class H(BaseHTTPRequestHandler):
         u = urlparse(self.path); p = u.path
         if p == "/":
             return self._dosya(os.path.join(KOK, "app", "ui.html"), "text/html; charset=utf-8")
+        if p == "/isaret.js":
+            return self._dosya(os.path.join(KOK, "app", "isaret.js"), "text/javascript; charset=utf-8")
         if p == "/api/olaylar":
             from urllib.parse import parse_qs
             n = int(parse_qs(u.query).get("n", ["0"])[0])
@@ -288,6 +314,11 @@ class H(BaseHTTPRequestHandler):
                 return self._json({"is": is_baslat(v)})
             if p == "/api/sablon":
                 return self._json(sablon_hazirla(v))
+            if p == "/api/isaret":
+                try:
+                    return self._json(isaretle(v))
+                except ValueError as e:                      # kullanıcıya gösterilecek açıklama
+                    return self._json({"hata": str(e)}, 400)
             if p == "/api/stok/ekle":
                 return self._json(plaka_ekle(v))
             if p == "/api/stok/sil":

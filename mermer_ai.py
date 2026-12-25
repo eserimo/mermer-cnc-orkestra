@@ -4,8 +4,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from app.sunucu import baslat
 
 if __name__ == "__main__":
-    port = int(os.environ.get("MERMER_PORT", "0"))
-    srv, url = baslat(port)
+    port = int(os.environ.get("MERMER_PORT") or (8765 if "--sunucu" in sys.argv else 0))      # sunucuda adres sabit, pencerede boş bir kapı
+    try:
+        srv, url = baslat(port)
+    except OSError:                     # kapı dolu: boş bir kapıyla aç, adres aşağıda yazar
+        srv, url = baslat(0)
     if "--sunucu" in sys.argv:          # pencere açmadan (atölyedeki başka bilgisayarlardan tarayıcıyla erişim / test)
         print("Mermer AI sunucusu:", url, flush=True)
         while True: time.sleep(3600)

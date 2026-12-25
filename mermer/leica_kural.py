@@ -243,16 +243,17 @@ def not_bosluklari(metin: str):
     """Ölçü notundan sırayla eviye/ocak tanımları: [{'tur','w','h','r','ad'}]."""
     from .katalog import KATALOG
     out = []
-    for m in re.finditer(r"(eviye|lavabo|ocak)\s*[:=]?\s*([^\n,;]*)", metin or "", re.I):
+    for m in re.finditer(r"(eviye|lavabo|ocak)\s*[:=]?\s*((?:[^\n,;]|(?<=\d),(?=\d))*)", metin or "", re.I):
         tur, kalan = m.group(1).lower(), m.group(2)
         if re.match(r"yok\b", kalan, re.I):
             continue
-        ks = _sade(kalan); kn = re.search(r"\bkenar (\d+) ?[-–] ?(\d+) (soldan|sagdan) (\d+) dolap (\d+)(?: (sola|saga) (\d+))?", re.sub(r"[ \t]+", " ", ks))
-        if kn:                                    # kağıttaki gibi: dolabın başlangıcı ve eni; boşluk dolabın ortasında
+        ks = _sade(kalan); kn = re.search(r"\bkenar (\d+) ?[-–] ?(\d+) (soldan|sagdan) (\d+) (?:dolap (\d+)(?: (sola|saga) (\d+))?|ortasi)", re.sub(r"[ \t]+", " ", ks))
+        if kn:                                    # kağıttaki gibi: dolabın başlangıcı ve eni, boşluk dolabın ortasında; ya da doğrudan boşluğun ortası
+            dolap = float(kn[5] or 0); orta = float(kn[4]) + dolap / 2
             sol = kn[3] == "soldan"; kay = float(kn[7] or 0) * (0 if not kn[6] else 1 if (kn[6] == "saga") == sol else -1)
             olc = re.search(r"(\d{3,4})\s*[x×*]\s*(\d{3,4})(?:.*?\br\s*(\d+(?:[.,]\d+)?))?", ks)
             out.append({"tur": tur, "montaj": "alttan" if "alttan" in ks else "ustten" if "ustten" in ks else None,
-                        "kenar": (kn[1], kn[2], sol, float(kn[4]) + float(kn[5]) / 2 + kay), "dolap": float(kn[5]), "yer": (f"{kn[1]}-{kn[2]} ", kn[3] + " ", f"{float(kn[4]) + float(kn[5]) / 2 + kay:.0f}"),
+                        "kenar": (kn[1], kn[2], sol, orta + kay), "dolap": dolap, "yer": (f"{kn[1]}-{kn[2]} ", kn[3] + " ", f"{orta + kay:.0f}"),
                         "w": float(olc[1]) if olc else None, "h": float(olc[2]) if olc else None, "r": float((olc[3] if olc and olc[3] else "10").replace(",", ".")), "ad": kalan.strip()})
             continue
         o = re.search(r"(\d{3,4})\s*[x×*]\s*(\d{3,4})(?:.*?\br\s*(\d+(?:[.,]\d+)?))?", kalan, re.I)
@@ -304,10 +305,16 @@ def referans_yuvalari(refs: list[dict], tezgah: Polygon):
     return yuvalar
 
 
+def is_adi(metin: str) -> str:
+    """Nottaki 'İş adı: ...'; satır boşsa boş (alttaki satır ad sayılmaz)."""
+    m = re.search(r"^[ \t]*(?:iş|is)[ \t]*ad[ıi][ \t]*[:=][ \t]*(\S[^\n]*)", metin or "", re.I | re.M)
+    return m.group(1).strip() if m else ""
+
+
 # ── 5. Kenar türleri ve paylar (iki projeden: İntema + Esma Hanım) ──
 # Alınlı (45° gönye, çizimde kırmızı "45" katmanı) ön kenar: ölçünün ON_TASMA mm dışına taşar.
 # Duvar kenarı: montaj payı kadar içeri çekilir; payı kenar uzadıkça artar (≈ 2 mm + 1 mm / 1,3 m).
-VARSAYILAN_AYAR = {"acik_uc": None, "uzatma": [], "dik_uc": [], "duvar_payi": None, "kalinlik_dus": 0.0, "kesik_sol": [], "kenar_alin": [], "ayak": [], "ek_tezgah": [], "cila": [], "duvar_cizgi": [], "panel_mm": 0, "davlumbaz": None, "davlumbaz_eksik": False, "davlumbaz_kay": 0.0, "davlumbaz_ust": 500.0, "tas": "", "kalinlik_mm": None, "eviye_montaj": None, "panel_yok": [], "pencere": [], "kesik": [], "panel_h": {}, "panel_not_hatasi": [], "panel_boy": {}, "kenar_tasma": [], "serit_mm": None, "ek_serit": [], "uzun_parca": None, "tasma_hatasi": [], "arka_belli": False, "tasma_belli": False, "alin_kenar": None, "alin_mm": 40, "gonye_payi": 2, "cita_mm": 40, "on_tasma": 10, "plaka": None}
+VARSAYILAN_AYAR = {"acik_uc": None, "uzatma": [], "dik_uc": [], "duvar_payi": None, "kalinlik_dus": 0.0, "kesik_sol": [], "kesik_alt": [], "pencere_sol": [], "davlumbaz_sol": None, "kenar_alin": [], "ayak": [], "ek_tezgah": [], "cila": [], "duvar_cizgi": [], "panel_mm": 0, "davlumbaz": None, "davlumbaz_eksik": False, "davlumbaz_kay": 0.0, "davlumbaz_ust": 500.0, "tas": "", "kalinlik_mm": None, "eviye_montaj": None, "panel_yok": [], "pencere": [], "kesik": [], "panel_h": {}, "panel_not_hatasi": [], "panel_boy": {}, "kenar_tasma": [], "serit_mm": None, "ek_serit": [], "uzun_parca": None, "tasma_hatasi": [], "arka_belli": False, "tasma_belli": False, "alin_kenar": None, "alin_mm": 40, "gonye_payi": 2, "cita_mm": 40, "on_tasma": 10, "plaka": None}
 
 
 def montaj_payi(uzunluk: float) -> float:
@@ -400,7 +407,7 @@ def _kagit_notlari(t: str) -> tuple[str, dict, list]:
     """Ölçü kağıdındaki gibi yazılan satırlar (soldan / üstten ölçü, eğik panel, kenar başına alın). Döner: (kalan metin, ayar, hatalar)."""
     S, B, A = r"(\d+(?:[.,]\d+)?)", r"[ \t]*(cm|mm)?", r"(\d+)[ \t]*[-–][ \t]*(\d+)"
     mm = lambda v, b=None: float(v.replace(",", ".")) * (10 if b == "cm" else 1)
-    ay = {k: [] for k in ("dik_uc", "kesik_sol", "kenar_alin", "ayak", "ek_tezgah", "cila", "duvar_cizgi")}; ay["panel_ucu"] = {}
+    ay = {k: [] for k in ("dik_uc", "kesik_sol", "kesik_alt", "pencere_sol", "kenar_alin", "ayak", "ek_tezgah", "cila", "duvar_cizgi")}; ay["panel_ucu"] = {}
     kalan, hata = [], []
     ORNEK = (("duvar pay", "duvar payı 5 mm"), ("kalinlik dus", "kalınlık düş 3,8 cm"), ("kertik", "kertik 45x315 duvar 9-12 soldan 0"),
              ("ayak", "ayak 9-11: 595x909"), ("ek tezgah", "ek tezgah 600x435 alın ön sol"), ("cila", "cila duvar 15-19 sol üst 212"),
@@ -418,6 +425,15 @@ def _kagit_notlari(t: str) -> tuple[str, dict, list]:
             ay["kesik_sol"].append(("priz", int(g[1]), None, g[2], g[3], mm(g[4], g[5]), mm(g[6], g[7])))
         elif g := m(r"priz " + S + " ?[x×*] ?" + S + " duvar " + A + " soldan " + S + B + " ustten " + S + B):
             ay["kesik_sol"].append(("priz", mm(g[1]), mm(g[2]), g[3], g[4], mm(g[5], g[6]), mm(g[7], g[8])))
+        elif g := m(r"priz (\d) ?'? ?l[iu] duvar " + A + " soldan " + S + B + " tezgahtan " + S + B):
+            ay["kesik_alt"].append(("priz", int(g[1]), None, g[2], g[3], mm(g[4], g[5]), mm(g[6], g[7])))
+        elif g := m(r"(priz|pencere) " + S + " ?[x×*] ?" + S + " duvar " + A + " soldan " + S + B + " tezgahtan " + S + B):
+            ay["kesik_alt"].append((g[1], mm(g[2]), mm(g[3]), g[4], g[5], mm(g[6], g[7]), mm(g[8], g[9])))
+        elif g := m(r"pencere " + S + " duvar " + A + " soldan " + S + B + "(?: tezgahtan " + S + B + ")?"):
+            if g[6]: ay["kesik_alt"].append(("pencere", mm(g[1]), None, g[2], g[3], mm(g[4], g[5]), mm(g[6], g[7])))
+            else: ay["pencere_sol"].append((mm(g[1]), g[2], g[3], mm(g[4], g[5])))
+        elif g := m(r"davlumbaz " + S + "(?: ?[x×*] ?" + S + ")? duvar " + A + " soldan " + S + B):
+            ay["davlumbaz_sol"] = (mm(g[1]), mm(g[2] or "200"), g[3], g[4], mm(g[5], g[6]))
         elif g := m(r"kertik " + S + " ?[x×*] ?" + S + " duvar " + A + " soldan " + S + B):
             ay["kesik_sol"].append(("kertik", mm(g[1]), mm(g[2]), g[3], g[4], mm(g[5], g[6]), 0.0))
         elif g := m(r"ek tezgah " + S + "(?: ?/ ?" + S + ")? ?[x×*] ?" + S + r"(?: alin((?: (?:on|arka|sol|sag))+))?"):
@@ -427,6 +443,8 @@ def _kagit_notlari(t: str) -> tuple[str, dict, list]:
         elif g := m(r"panel\w* yukseklik?\w* " + A + r" ?[:=]? ?" + S + " ?[-–] ?" + S + " ?(cm|mm)"):
             ay["panel_ucu"][(g[1], g[2])] = (mm(g[3], g[5]), mm(g[4], g[5]))
         elif o := next((o for k, o in ORNEK if x.startswith(k)), None) or ("priz 4'lü duvar 8-12 soldan 2350 üstten 340" if re.match(r"priz.*\bduvar\b", x) else None) \
+                or ("pencere 643 duvar 8-12 soldan 1200 tezgahtan 285" if re.match(r"pencere.*\bduvar\b", x) else None) \
+                or ("davlumbaz 700 duvar 8-12 soldan 900" if re.match(r"davlumbaz.*\bduvar\b", x) else None) \
                 or ("alın 17-18: 155 mm" if re.match(r"alin \d+ ?[-–] ?\d+", x) else None):
             hata.append(f"Notta '{x}' okunamadı; '{o}' gibi yazın")
         else: kalan.append(satir)
@@ -462,7 +480,7 @@ def not_ayarlari(metin: str) -> dict:
         ay["panel_mm"] = float(m.group(1).replace(",", ".")) * (10 if m.group(2) == "cm" else 1); ay["cita_mm"] = 0
     ay["arka_belli"] = bool(re.search(r"cita|arka\s*yok|tezgah\s*arasi", t))
     m = re.search(r"davlumbaz\s*(\d{3,4})(?:\s*[x×*]\s*(\d{2,4}))?\s*yer\s*(\d+)\s*([-–+])\s*(\d+)", t)
-    ay["davlumbaz_eksik"] = "davlumbaz" in t and not m and not re.search(r"davlumbaz\s*[:=]?\s*yok", t)
+    ay["davlumbaz_eksik"] = "davlumbaz" in t and not m and not ay["davlumbaz_sol"] and not re.search(r"davlumbaz\s*[:=]?\s*yok", t)
     if m: ay["davlumbaz"] = (float(m.group(1)), float(m.group(2) or 200), m.group(3), m.group(3) if m.group(4) == "+" else m.group(5))
     if m and m.group(4) == "+": ay["davlumbaz_kay"] = float(m.group(5))
     u = re.search(r"davlumbaz\s*ustu\s*[:=]?\s*(?:(\d+(?:[.,]\d+)?)\s*(cm|mm)|yok)", t)
@@ -479,7 +497,8 @@ def not_ayarlari(metin: str) -> dict:
     if re.search(r"acik\s*uc\w*\s*[:=]?\s*yok", t): ay["acik_uc"] = set()
     m = re.search(r"acik\s*uc\w*\s*[:=]\s*([0-9\-–, ]+)", t)
     if m:
-        ay["acik_uc"] = {(str(i), str(i + 1)) for a, b in re.findall(r"(\d+)\s*[-–]\s*(\d+)", m.group(1)) for i in range(int(a), int(b))}
+        ay["acik_uc"] = {c for a, b in re.findall(r"(\d+)\s*[-–]\s*(\d+)", m.group(1))
+                         for c in ([(a, b)] if int(b) < int(a) else [(str(i), str(i + 1)) for i in range(int(a), int(b))])}      # 22-1: son noktadan ilk noktaya
     ay["uzatma"] = [(a, b, float(u)) for a, b, u in re.findall(r"uzat\w*\s*[:=]?\s*(\d+)\s*[-–]\s*(\d+)\s*[:=]?\s*(\d+)", t)]
     A = r"(\d+)[ \t]*[-–][ \t]*(\d+)"
     ay["panel_boy"] = {(a, b): [float(x) for x in re.findall(r"\d+", l)]

@@ -53,8 +53,38 @@ th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line)}th{col
 canvas{width:100%;height:460px;border-radius:10px;cursor:grab;touch-action:none;background:var(--chip)}
 .mut{color:var(--mut);font-size:12.5px}.gizli{display:none}
 @media (max-width:1200px){.duzen{grid-template-columns:320px 1fr}.boru{grid-template-columns:repeat(3,1fr)}.kpi{grid-template-columns:repeat(2,1fr)}}
+/* işaretleme ekranı: yeşil içeri (duvar), pembe dışarı (açık kenar) — ölçü kağıtlarındaki renkler */
+:root{--ic:#2f8a55;--dis:#cf3f7f;--mavi:#2f6fb5}@media (prefers-color-scheme:dark){:root{--ic:#5fbf86;--dis:#f07fb0;--mavi:#7fb2ea}}
+.isust{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:10px}.isust h2{margin:0}.isust .bosluk{margin-left:auto;display:flex;gap:8px;align-items:center}
+.renk{font-size:12px;color:var(--mut);display:inline-flex;align-items:center;gap:6px}.renk i{width:18px;height:4px;border-radius:2px;display:inline-block}
+.isduzen{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:16px;align-items:start}.isalan{min-width:0;border:1px solid var(--line);border-radius:10px;background:var(--bg);overflow:hidden}#iscizim svg{display:block}
+.isgor{display:flex;align-items:center;gap:6px;padding:6px 8px;border-bottom:1px solid var(--line)}#isipucu{flex:1;min-width:0;font-size:12.5px;color:var(--mut);overflow-wrap:anywhere}#isipucu.dolu{color:var(--ink);font-weight:600}#isuzak,#isyakin{min-width:34px;font-size:16px;line-height:1}
+#iscizim{user-select:none;-webkit-user-select:none}#iscizim.yakin{cursor:grab;touch-action:none}#iscizim.uzerinde{cursor:pointer}#iscizim.suruk{cursor:grabbing}
+#iscizim .tas{fill:var(--chip)}#iscizim .ham{fill:none;stroke:var(--mut);stroke-width:1;stroke-dasharray:3 3;opacity:.7}
+#iscizim text{font-size:11px;fill:var(--mut);text-anchor:middle;dominant-baseline:central;pointer-events:none;font-variant-numeric:tabular-nums}
+#iscizim .ken{outline:none}#iscizim .hat{stroke-width:4;stroke-linecap:round}
+#iscizim .duvar .hat{stroke:var(--ic)}#iscizim .on .hat{stroke:var(--dis)}#iscizim .soru .hat{stroke:var(--warn);stroke-dasharray:9 6}#iscizim .olu{stroke:var(--mut);stroke-width:2}
+#iscizim .ken.uzer .hat,#iscizim .ken:focus-visible .hat{stroke-width:7}#iscizim .ken.secili .hat{stroke-width:9}#iscizim .boy{font-size:12.5px;font-weight:600;fill:var(--ink);paint-order:stroke;stroke:var(--chip);stroke-width:4px;stroke-linejoin:round}
+#iscizim .nok{outline:none}#iscizim .nok.uzer .n,#iscizim .nok:focus-visible .n{stroke:var(--ink);stroke-width:3}#iscizim .nok .n{fill:var(--mut)}#iscizim .nok.isaret .n{fill:var(--bg);stroke:var(--mavi);stroke-width:2}#iscizim .nok.isaret text{fill:var(--mavi)}#iscizim .nok.secili .n{fill:var(--mavi);stroke:var(--mavi);stroke-width:4}
+#iscizim .kesim{outline:none}#iscizim .kesim polygon{fill:var(--bg);stroke:var(--ink);stroke-width:1.5}#iscizim .kesim.uzer polygon,#iscizim .kesim:focus-visible polygon{stroke-width:3}#iscizim .kes-ad{font-size:10.5px;font-weight:600;letter-spacing:.4px}
+#iscizim .bek{fill:none;stroke:var(--bad);stroke-width:1.5;stroke-dasharray:6 5;pointer-events:none}#iscizim .bek-ad{fill:var(--bad)}
+#iscizim .panel{stroke:var(--ic);stroke-width:5;opacity:.35;pointer-events:none}#iscizim .delik{stroke-width:7}#iscizim .delik.priz{stroke:var(--mavi)}#iscizim .delik.pencere{stroke:var(--bg);stroke-width:6}#iscizim .delik.kertik{stroke:var(--bad)}#iscizim .delik.davlumbaz{stroke:var(--warn)}
+#iscizim .yon{stroke:var(--mavi);stroke-width:1;stroke-dasharray:2 3;pointer-events:none}#iscizim .yonad{font-size:11px;font-weight:700;fill:var(--mavi);paint-order:stroke;stroke:var(--bg);stroke-width:5px}#iscizim .hayalet{stroke:var(--mavi);stroke-width:12;opacity:.65;pointer-events:none}#iscizim .hayalet.tasti{stroke:var(--bad)}
+#isform section,#isform>details{border-top:1px solid var(--line);padding:12px 0}#isform section:first-of-type{border-top:0;padding-top:0}#isform h3{font-size:13.5px;margin:0 0 8px}#isform p{margin:0 0 8px}#isform .hata{padding:8px 12px;border-radius:8px;background:var(--chip);margin:0 0 10px}
+#isform summary{cursor:pointer;font-size:13px;color:var(--mut)}#isform small{display:block;color:var(--mut);font-size:11.5px;font-weight:400}
+.isbas{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:10px}.isbas b{font-size:16px}
+#isform .a{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:8px 0;font-size:13px}#isform .g{display:flex;align-items:center;gap:6px;flex:0 0 136px}#isform .g input{width:100%;min-width:0;border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:var(--bg);color:var(--ink);font:inherit}#isform .g i{font-style:normal;color:var(--mut);font-size:12px;width:20px}
+.seg{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 10px}.seg button{flex:1 1 auto;padding:6px 9px;font-size:13px}.seg button.on{background:var(--acc);border-color:var(--acc);color:var(--panel);font-weight:600}
+#isform select{font:inherit;border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:var(--bg);color:var(--ink)}
+.ekle{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}#isform [data-ana]{background:var(--acc);border-color:var(--acc);color:var(--panel);font-weight:600}
+.oge{display:flex;gap:6px;align-items:center;font-size:13px;padding:6px 0;border-bottom:1px solid var(--line)}.oge span{flex:1;min-width:0;overflow-wrap:anywhere}.oge button{padding:3px 8px;font-size:12px}
+.eksik{border-left:3px solid var(--warn);padding:2px 0 2px 10px;margin:0 0 12px;font-size:13px}.eksik p{margin-bottom:6px!important}.eksik>button{margin:0 6px 6px 0;padding:5px 10px;font-size:13px}.tamam{border-left:3px solid var(--ok);padding:6px 0 6px 10px;margin-bottom:12px;font-size:13px}
+.uc{display:flex;align-items:center;justify-content:space-between;gap:8px}.uc .seg{flex:0 0 auto;margin:4px 0}.link{border:0;background:none;padding:0;color:var(--acc);text-align:left;font-size:13px}
+@media (max-width:1180px){.isduzen{grid-template-columns:1fr}}
+/* dar ekran: tek sütun, iş sırasıyla (1 çizim, 2 işaretleme, 3 notlar, sonuç) */
+@media (max-width:800px){.duzen{display:flex;flex-direction:column;gap:14px;overflow:auto;padding:14px 14px 40px}aside,main{display:contents}.duzen>*>*{flex:none;order:3;min-width:0}aside>.kart{order:2}aside>.kart:first-child{order:0}#iskart{order:1}aside textarea{min-height:200px!important}.boru{grid-template-columns:repeat(2,1fr)}}
 .ikili{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-.hata{color:var(--bad);font-size:13px;margin-top:6px}
+.hata{color:var(--bad);font-size:13px;margin-top:6px;overflow-wrap:anywhere}
 a{color:var(--acc)}
 </style></head><body>
 <header><h1>Mermer AI</h1><span class="alt">2D lazer çiziminden final çizime</span><span class="pill" id="pill">Hazır bekliyor</span></header>
@@ -64,10 +94,10 @@ a{color:var(--acc)}
   <input type="file" id="dxf" accept=".dxf">
   <div class="mut" style="margin-top:6px">Leica'nın 2D DXF dosyası.</div>
  </div>
- <div class="kart"><h2>2 · Notlar</h2>
-  <textarea id="metin" style="min-height:340px" placeholder="Her satıra bir bilgi yazın. Yazım örnekleri aşağıda."></textarea>
-  <button id="kalip" style="margin-top:8px">Bu çizimin not kalıbını getir</button>
-  <div class="mut" id="kalipbilgi" style="margin-top:6px">Çizim seçince kalıp kendiliğinden gelir. ___ yerlerini doldurun; # sonrası yalnızca ipucudur.</div>
+ <div class="kart"><h2>3 · Notlar</h2>
+  <div class="mut" id="kalipbilgi" style="margin-bottom:8px">Çizimde işaretledikçe bu notu uygulama yazar. İsterseniz elle de değiştirebilirsiniz; çizim hemen güncellenir.</div>
+  <textarea id="metin" style="min-height:300px" placeholder="Önce lazer çizimini seçin, sonra çizimde kenarlara tıklayın."></textarea>
+  <button id="kalip" style="margin-top:8px">Boş not kalıbını ekle</button>
   <details style="margin-top:8px"><summary>Ne yazılır?</summary><table>
    <tr><td>eviye 840x480 r17.5 yer 32+606 alttan</td><td>32 numaralı noktadan 606 mm ileride; alttan: önden 105 mm, üstten: ortada</td></tr>
    <tr><td>ocak 564x494 r5 yer 8-9</td><td>8 ile 9'un ortasında</td></tr>
@@ -90,6 +120,10 @@ a{color:var(--acc)}
    <tr><td>eviye 760x440 r15 alttan kenar 2-5 soldan 600 dolap 1125</td><td>Ön kenarın solundan dolabın başına 600, dolap 1125; kesim dolabın ortasında. Ocakta da olur, sonuna "sola 60" eklenebilir</td></tr>
    <tr><td>alın 17-18: 155 mm</td><td>Bu kenarın alnı daha yüksekse</td></tr><tr><td>ayak 7-8: 760x909</td><td>Kenardan yere inen ayak</td></tr>
    <tr><td>ek tezgah 600x435 alın ön sol</td><td>Lazerde olmayan küçük tezgah; alınlı kenarları. Yamuksa 885/820x540 (ön/arka)</td></tr>
+   <tr><td>priz 2'li duvar 8-12 soldan 300 tezgahtan 200</td><td>Yükseklik tezgahtan ölçüldüyse</td></tr>
+   <tr><td>pencere 643 duvar 8-12 soldan 1200 tezgahtan 285</td><td>Pencere panelin sol ucundan; tezgaha kadar iniyorsa "tezgahtan" yazılmaz</td></tr>
+   <tr><td>davlumbaz 700 duvar 8-12 soldan 900</td><td>Davlumbazın sol kenarı panelin sol ucundan</td></tr>
+   <tr><td>eviye 760x440 r15 alttan kenar 2-5 soldan 1160 ortası</td><td>Dolap yerine eviyenin ortası ölçüldüyse</td></tr>
    <tr><td>uç dik: 16-17 / duvar çizgisi 13-14</td><td>Uç duvara dik kesilsin / köşe bu eğik duvarda bitsin</td></tr>
    <tr><td>uzat 24-25: 510</td><td>Ölçüden uzun yapılacak kenar</td></tr>
    <tr><td>uzun parça 3081</td><td>Bölünen kolun uzun parçası</td></tr><tr><td>plaka 3200x1600</td><td>Yazılmazsa bu ölçü alınır</td></tr></table></details>
@@ -98,10 +132,16 @@ a{color:var(--acc)}
  </div>
 </aside>
 <main>
- <details class="kart gizli" id="olcukart" open><summary><b>Lazer ölçümü ve nokta numaraları</b></summary><div id="olcusvg" style="margin-top:10px"></div></details>
+ <section class="kart gizli" id="iskart" aria-label="İşaretleme">
+  <div class="isust"><h2>2 · Çizimde işaretleyin</h2>
+   <span class="renk"><i style="background:var(--ic)"></i>duvar, içeri</span><span class="renk"><i style="background:var(--dis)"></i>açık kenar, dışarı</span><span class="renk"><i style="background:var(--warn)"></i>seçilmedi</span>
+   <span class="bosluk"><button class="kucuk" id="isgeri" disabled>Geri al</button><span class="seg" id="isbirim" role="group" aria-label="Ölçü birimi" style="margin:0"><button data-b="cm">cm</button><button data-b="mm">mm</button></span></span></div>
+  <div class="isduzen"><div class="isalan"><div class="isgor"><span id="isipucu"></span><button class="kucuk" id="isuzak" aria-label="Uzaklaştır" title="Uzaklaştır">−</button><button class="kucuk" id="isyakin" aria-label="Yakınlaştır" title="Yakınlaştır">+</button><button class="kucuk" id="issigdir">Sığdır</button></div><div id="iscizim"></div></div><div id="isform"></div></div>
+ </section>
  <div class="boru" id="boru"></div>
  <div class="kart"><h2>Orkestra günlüğü</h2><div class="log" id="log"><div class="mut">Henüz iş yok.</div></div></div>
  <div id="sonuc" class="gizli">
+ <div class="sorun kritik gizli" id="bayat" role="status">Bu sonuç eski: çizim ya da not bundan sonra değişti. Kesime vermeyin, "Final çizimi hazırla"ya yeniden basın.</div>
   <div class="kpi" id="kpi"></div>
   <div class="sekme" id="sekme" style="margin-top:14px">
    <button data-s="plakalar" class="on">Final çizim</button><button data-s="plan" class="gizli" id="planbtn">Plan</button><button data-s="ucb">3B</button><button data-s="parcalar">Parçalar</button><button data-s="sorunlar">Hata kontrol</button></div>
@@ -133,7 +173,7 @@ async function sonucYukle(){const r=await api("/api/sonuc");if(!r.var)return;son
  const so=r.sorunlar;$("s-sorunlar").innerHTML=((r.sorular||[]).length&&r.durum==="onay_bekliyor"?`<div class="kart" style="margin-top:12px"><h2>Sahadan eksik bilgiler</h2><p class="mut">Ölçüde bulunmayan bilgiler. Gri yazılar yalnızca yazım örneğidir, sahadaki gerçek değeri yazın. Boş bırakılan bilgi eksik sayılır.</p>${r.sorular.map((q,i)=>`<label for="soru${i}" style="display:block;margin-top:10px">${esc(q.soru)}</label><input type="text" id="soru${i}" placeholder="ör. ${esc(q.oneri)}" style="width:100%">`).join("")}<button class="ana" id="cevapla" style="margin-top:12px">Cevapları ekle ve yeniden çalıştır</button></div>`:"")+(so.length?so.map(s=>`<div class="sorun ${s.seviye}"><small>${s.seviye.toUpperCase()} · ${esc(s.kaynak)}</small>${esc(s.mesaj)}</div>`).join(""):'<p class="mut">Sorun bulunmadı.</p>')+
   (r.durum==="onay_bekliyor"&&!r.spec?`<div class="kart" style="margin-top:12px"><h2>İnsan onayı</h2><p class="mut">Yukarıdaki kritik bulgular ölçüden geliyor. Eksik bilgi varsa soldaki ölçü notuna yazıp ajanları yeniden çalıştırın. Bulgular doğruysa olduğu gibi devam edin (ajanlar bulguları kayda geçirerek çizimi üretir).</p><button id="devam" style="margin-top:8px">Bulguları gördüm, eksiklerle devam et</button></div>`:"")+
   (r.durum==="onay_bekliyor"&&r.spec?`<div class="kart" style="margin-top:12px"><h2>İnsan onayı</h2><p class="mut">Spesifikasyonu düzeltip onaylayın; ajanlar kaldığı yerden devam eder.</p><textarea id="specduz" style="min-height:240px;font-family:ui-monospace,Menlo,monospace">${esc(JSON.stringify(r.spec,null,2))}</textarea><button class="ana" id="onayla" style="margin-top:8px">Düzeltildi, devam et</button></div>`:"");
- if($("cevapla"))$("cevapla").onclick=()=>{const c=r.sorular.map((q,i)=>$("soru"+i).value.trim()).filter(Boolean);$("metin").value=($("metin").value.trim()+"\n"+c.join("\n")).trim();$("calistir").click()};
+ if($("cevapla"))$("cevapla").onclick=()=>{const c=r.sorular.map((q,i)=>$("soru"+i).value.trim()).filter(Boolean);$("metin").value=($("metin").value.trim()+"\n"+c.join("\n")).trim();isGonder();$("calistir").click()};
  if($("devam"))$("devam").onclick=async()=>{await api("/api/onayla",{});basla()};
  $("planbtn").classList.toggle("gizli",!r.plan);if(r.plan)$("s-plan").innerHTML=`<div class="kart" style="margin-top:12px"><h2 style="text-transform:none;letter-spacing:0;color:var(--ink);font-size:14px">Tezgah planı — Leica ölçüsünden</h2><p class="mut">Mavi: Disto nokta numaraları · kırmızı kesikli: ek yerleri · tezgah_plani.dxf olarak Final çizim sekmesinde</p>${r.plan}</div>`;
  if($("onayla"))$("onayla").onclick=async()=>{try{const spec=JSON.parse($("specduz").value);await api("/api/onayla",{spec,metin:$("metin").value});basla()}catch(e){alert(e.message)}};
@@ -143,18 +183,14 @@ document.querySelectorAll("#sekme button").forEach(b=>b.onclick=()=>{document.qu
  ["plan","plakalar","ucb","parcalar","sorunlar"].forEach(s=>$("s-"+s).classList.toggle("gizli",s!==b.dataset.s));if(b.dataset.s==="ucb")ciz3()});
 $("pill").onclick=null;
 const dosyaB64=f=>new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result.split(",")[1]);fr.readAsDataURL(f)});
-let kalipMetni="";
-async function kalipGetir(zorla){$("hata1").textContent="";try{const f=$("dxf").files[0];if(!f)throw new Error("Önce 2D lazer çizimini (DXF) seçin");
+async function kalipGetir(){$("hata1").textContent="";try{const f=$("dxf").files[0];if(!f)throw new Error("Önce 2D lazer çizimini (DXF) seçin");
  const k=await api("/api/sablon",{dxf_b64:await dosyaB64(f)});if($("dxf").files[0]!==f)return;
- $("olcusvg").innerHTML=k.svg;$("olcukart").classList.remove("gizli");
- const m=$("metin").value.trim();if(!m||m===kalipMetni){$("metin").value=k.sablon;kalipMetni=k.sablon.trim();$("kalipbilgi").textContent="Kalıp bu çizime göre hazırlandı. ___ yerlerini doldurun; # sonrası yalnızca ipucudur."}
- else if(zorla){$("metin").value=m+"\n\n"+k.sablon;$("kalipbilgi").textContent="Kalıp, yazdığınız notların altına eklendi."}
- else $("kalipbilgi").textContent="Notlarınız korundu. Bu çizimin kalıbını eklemek için düğmeye basın."}
- catch(e){$("olcukart").classList.add("gizli");$("hata1").textContent=e.message}}
-$("dxf").onchange=()=>{if($("dxf").files[0])kalipGetir(false)};$("kalip").onclick=()=>kalipGetir(true);
-async function basla(){olayN=0;olaylar=[];$("calistir").disabled=true;clearTimeout(tmr);izle()}
-$("calistir").onclick=async()=>{$("hata1").textContent="";try{const v={metin:$("metin").value};const f=$("dxf").files[0];if(!f)throw new Error("Önce 2D lazer çizimini (DXF) seçin");v.dxf_b64=await dosyaB64(f);v.dxf_ad=f.name;
- await api("/api/calistir",v);basla()}catch(e){$("hata1").textContent=e.message}};
+ const m=$("metin").value.trim();$("metin").value=m?m+"\n\n"+k.sablon:k.sablon;$("kalipbilgi").textContent="Kalıp eklendi. ___ yerlerini doldurun ya da çizimde işaretleyin; # sonrası yalnızca ipucudur.";isGonder()}
+ catch(e){$("hata1").textContent=e.message}}
+$("dxf").onchange=()=>{const f=$("dxf").files[0];if(f)isAc(f)};$("kalip").onclick=kalipGetir;
+async function basla(){$("boru").scrollIntoView({behavior:"smooth",block:"start"});olayN=0;olaylar=[];$("calistir").disabled=true;clearTimeout(tmr);izle()}
+$("calistir").onclick=async()=>{$("hata1").textContent="";await isBekle();try{const v={metin:$("metin").value};const f=$("dxf").files[0];if(!f)throw new Error("Önce 2D lazer çizimini (DXF) seçin");v.dxf_b64=await dosyaB64(f);v.dxf_ad=f.name;
+ await api("/api/calistir",v);IS.calisan={b64:v.dxf_b64,metin:v.metin};isBayat();basla()}catch(e){$("hata1").textContent=e.message}};
 boruCiz();
 api("/api/olaylar?n=0").then(r=>{if(r.olaylar.length){olaylar=r.olaylar;olayN=olaylar.length;durum=r.durum;$("pill").textContent=DURUM[durum];$("pill").className="pill "+durum;boruCiz();logCiz();if(durum==="calisiyor")izle();else sonucYukle()}});
 // ── 3B görünüm ──
@@ -168,4 +204,4 @@ function ciz3(){const r=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;i
   const c=f.top[0].reduce((a,v)=>[a[0]+v[0]/f.top[0].length,a[1]+v[1]/f.top[0].length],[0,0]);cx.fillStyle="#3b3530";cx.font="600 12px system-ui";cx.textAlign="center";cx.fillText(f.id,c[0],c[1])})}
 let dr=null;cv.onpointerdown=e=>{dr=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId)};cv.onpointermove=e=>{if(!dr)return;yaw+=(e.clientX-dr[0])*.008;pitch=Math.max(.05,Math.min(1.5,pitch+(e.clientY-dr[1])*.006));dr=[e.clientX,e.clientY];ciz3()};
 cv.onpointerup=()=>dr=null;cv.onwheel=e=>{e.preventDefault();zoom*=e.deltaY<0?1.1:.9;ciz3()};addEventListener("resize",ciz3);
-</script></body></html>
+</script><script src="/isaret.js"></script></body></html>

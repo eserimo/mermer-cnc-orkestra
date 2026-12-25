@@ -74,6 +74,19 @@ Plaka ölçüsü nota yazılır (`plaka 3200x1600`, kullanılabilir net alan), y
 
 Claude için: `ant auth login` (ya da `ANTHROPIC_API_KEY`). Model `claude-opus-5-5`, ret durumunda sunucu taraflı yedek model açık.
 
+### İşaretleme ekranı
+
+Not elle yazılmak zorunda değildir. Lazer çizimi seçilince ekranda açılır; kenara ya da noktaya tıklanır, seçim nota satır olarak yazılır:
+
+1. **Eksik bilgiler** listesi sırayla sorulur: şüpheli noktalar, tezgahın uçları (duvar / açıkta), ön taşma, eviye, ocak, duvara ne geleceği.
+2. **Yeşil** kenar duvara dayanır (içeri), **pembe** kenar açıktadır (dışarı, alınlı), **turuncu kesik** uç henüz seçilmemiştir.
+3. Pembe kenara tıklanınca eviye ve ocak, yeşil kenara tıklanınca panel, priz, pencere, kertik ve davlumbaz eklenir. Seçili kenarda SOL ve SAĞ yazar; "soldan" ölçüsü o uçtan başlar.
+4. Ölçüler cm ya da mm girilir (sağ üstteki düğme); nota motorun birimiyle yazılır. Yanlış seçim "Geri al" ile döner.
+5. Tekerlek (dokunmatik yüzeyde iki parmak) ya da `+` / `−` yakınlaştırır, sürüklemek kaydırır, "Sığdır" çizimin tamamına döner. Fare neyin üstündeyse adı çizimin üstünde yazar ve o yer kalınlaşır; tıklama onu seçer. Yarım kalmış eviye, priz gibi bir form çizime tıklayınca silinmez.
+
+Tek kaynak nottur (`mermer/isaret.py`): çizim her seçimden sonra notun motordaki gerçek karşılığıyla yeniden çizilir, elle yazılan satırlara dokunulmaz.
+Başka bir çizim açılınca önceki işin notu kaldırılır. Çizim ya da not değiştiyse alttaki eski sonucun üstünde uyarı çıkar.
+
 ## Ham Leica 3D Disto ölçüsü
 
 Disto'nun 2D DXF'i (metre, nokta numaralı tek kontur) doğrudan okunur: birim mm'ye çevrilir, açık kontur

@@ -123,9 +123,8 @@ class OlcuAjani(Ajan):
         if b.girdi_dxf:
             self.bilgi("Leica / mimar DXF'i okunuyor")
             from .dxf_import import import_dxf
-            from . import leica
-            is_adi = re.search(r"^\s*(?:iş|is)\s*ad[ıi]\s*[:=]\s*(\S[^\n]*)", b.girdi_metin or "", re.I | re.M)
-            ad = is_adi.group(1).strip() if is_adi else os.path.splitext(os.path.basename(b.girdi_dxf))[0]
+            from . import leica, leica_kural
+            ad = leica_kural.is_adi(b.girdi_metin) or os.path.splitext(os.path.basename(b.girdi_dxf))[0]
             ham = leica.ham_leica_mi(b.girdi_dxf)
             b.parts = [] if ham else import_dxf(b.girdi_dxf)
             if ham or (not b.parts and leica.leica_mi(b.girdi_dxf)):
@@ -195,7 +194,7 @@ class TasarimAjani(Ajan):
             for j, (g, ad) in enumerate(paneller(b.leica, sl.w - 2 * b.trim, cizgiler), 1):
                 b.parts.append(Part(f"P{j}", YAN_PANEL, _P(g.exterior), [_P(r) for r in g.interiors], 20, False, ad).normalized())
             if b.leica.ayar.get("panel_mm"):
-                b.sorunlar.append(Sorun("uyari", self.ad, ("Duvar panellerinde yalnız nota yazılan pencere ve priz delikleri var; eksik olmadığını kontrol edin" if b.leica.ayar.get("kesik") or b.leica.ayar.get("kesik_sol") or b.leica.ayar.get("pencere") else "Notta pencere ve priz yok, duvar panelleri dolu çizildi; varsa nota ekleyin") + ". Pencerenin çevre parçaları (yan, alt, üst) çizilmez, 'ek parça' ile yazılır"))
+                b.sorunlar.append(Sorun("uyari", self.ad, ("Duvar panellerinde yalnız nota yazılan pencere ve priz delikleri var; eksik olmadığını kontrol edin" if b.leica.ayar.get("kesik") or b.leica.ayar.get("kesik_sol") or b.leica.ayar.get("kesik_alt") or b.leica.ayar.get("pencere") or b.leica.ayar.get("pencere_sol") else "Notta pencere ve priz yok, duvar panelleri dolu çizildi; varsa nota ekleyin") + ". Pencerenin çevre parçaları (yan, alt, üst) çizilmez, 'ek parça' ile yazılır"))
             b.ekler = cizgiler
             b.plan_parcalar = parcalar
             os.makedirs(b.cikti_dizin, exist_ok=True)
