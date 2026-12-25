@@ -1,0 +1,29 @@
+İş adı: Gizea Çeşme 3 - 2. kat
+duvar payı 5 mm
+ön taşma 10
+açık uç: 17-18, 19-20
+taşma 17-18: 15
+taşma 19-20: 15
+# iki açık kenarda alın 11,5 + 4 = 15,5 cm iniyor
+alın 17-18: 155 mm
+alın 19-20: 155 mm
+alın şeridi 38 mm
+eviye kenar 22-1 soldan 1190 dolap 565
+ocak 560x490 r5 kenar 2-3 sağdan 260 dolap 565
+arka çıta yok
+tezgah arası 62,7 cm
+kalınlık düş 3,8 cm
+panel yok: 4-5
+panel 9-12: 2395
+panel yüksekliği 9-12: 62,3-62,7 cm
+kertik 45x315 duvar 9-12 soldan 0
+panel 6-8: 1735
+panel yüksekliği 6-8: 62,7-62,2 cm
+priz 2'li duvar 9-12 soldan 60 üstten 335
+priz 3'lü duvar 9-12 soldan 1975 üstten 357
+# 15-16 duvarının küçük paneli ve 5,5 cm dönüşü (32,5 - 3,8 = 28,7 cm)
+ek parça 560x287
+ek parça 55x287
+# kağıttaki "K-2" ve "K-3" ek parçaları
+ek tezgah 885/820x540 alın ön
+ek tezgah 580x580 alın ön sol

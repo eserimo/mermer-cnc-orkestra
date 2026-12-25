@@ -1,0 +1,11 @@
+eviye 840x480 r17.5 yer 1+1445 üstten
+ocak 561x491 r5 yer 1+325
+açık uç: 4-7, 21-25
+uzat 24-25: 490
+işaret noktaları: 10, 11, 13
+ön taşma 20
+taşma 4-7: 0
+taşma 21-23: 5
+arka yok
+taş: Amazonica 3.9 cm
+plaka 3200x1600

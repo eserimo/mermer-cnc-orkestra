@@ -1,0 +1,62 @@
+{
+ "aciklama": "Mimarın kesim parçaları, Leica koordinatlarına (mm) hizalanmış. Kısa kol ölçünün yaklaşık 510 mm ötesine uzatılmış; test yalnız y >= olculen_alt_y bölgesini karşılaştırır.",
+ "olculen_alt_y": -1103.5,
+ "parcalar": [
+  [
+   [
+    819.7,
+    -15
+   ],
+   [
+    821.9,
+    274.1
+   ],
+   [
+    297.3,
+    264.7
+   ],
+   [
+    157.4,
+    -22
+   ],
+   [
+    157.7,
+    -1613
+   ],
+   [
+    831,
+    -1612.5
+   ],
+   [
+    831,
+    -15
+   ]
+  ],
+  [
+   [
+    -2147,
+    620
+   ],
+   [
+    -2142,
+    313.1
+   ],
+   [
+    -2142,
+    -22.1
+   ],
+   [
+    157.7,
+    -22.1
+   ],
+   [
+    298.3,
+    264.2
+   ],
+   [
+    297.5,
+    627.3
+   ]
+  ]
+ ]
+}

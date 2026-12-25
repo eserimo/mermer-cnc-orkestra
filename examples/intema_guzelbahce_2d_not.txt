@@ -1,5 +1,6 @@
 İntema Güzelbahçe
 eviye 684x384 r10 alttan
+ocak yok
 alın kenarları: 1-2, 8-9, 23-26, 27-28, 31-33
 alın 4 cm
 arka çıta 4 cm

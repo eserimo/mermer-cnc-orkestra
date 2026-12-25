@@ -1,0 +1,21 @@
+İş adı: Gizea Çeşme 1 - Zemin kat
+# yeşil kenarlar (duvar ve uçlar) içeri, pembe kenarlar (ön) dışarı
+duvar payı 5 mm
+ön taşma 10
+açık uç yok
+# kağıtta duvar 165,2 / ön 158,6: kol ucu duvara dik
+uç dik: 16-17
+alın şeridi 38 mm
+# eviye dolabı soldan 60 cm'de başlıyor, eni 112,5 cm
+eviye kenar 2-5 soldan 600 dolap 1125
+# ocak dolabı kol ucundan 2 cm sonra, eni 56,5 cm, 6 cm sola kaydırılacak
+ocak 560x490 r5 kenar 18-19 sağdan 20 dolap 565 sola 60
+arka çıta yok
+tezgah arası 62,7 cm
+kalınlık düş 3,8 cm
+panel yok: 6-7, 16-17
+panel 8-12: 2860
+panel yüksekliği 8-12: 63,2-62,7 cm
+panel 13-15: 1645
+panel yüksekliği 13-15: 62,7-62,7 cm
+priz 4'lü duvar 8-12 soldan 2350 üstten 340

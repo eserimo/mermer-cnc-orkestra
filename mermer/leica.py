@@ -26,7 +26,13 @@ class LeicaOlcu:
     ham: list = field(default_factory=list)               # tezgah başına (noktalar, numaralar) referanssız ham ölçü
     kenarlar: list = field(default_factory=list)          # tezgah başına kenar türleri ('alin' / 'duvar')
     ayar: dict = field(default_factory=dict)
+    konturlar: list = field(default_factory=list)         # tezgah başına mimar.Kontur (kurulamadıysa None)
+    paylar: list = field(default_factory=list)            # tezgah başına kenar kayması (mm)
+    kenar_adlari: list = field(default_factory=list)      # kenarlar ile aynı sırada, kenarın nokta numaraları
+    sorular: list = field(default_factory=list)           # sahadan gereken bilgi: {soru, oneri (nota yazılacak satır)}
     teta: float = 0.0                                     # ölçünün ana eksen açısı (derece)
+    bekleyen: list = field(default_factory=list)          # yeri belli, ölçüsü yazılmamış boşluklar: (tür, dolap yan çizgileri, orta)
+    cizgiler: list = field(default_factory=list)          # dosyadaki ölçüm çizgileri (önizleme için, mm)
 
 
 def leica_mi(path: str) -> bool:
@@ -43,7 +49,7 @@ def ham_leica_mi(path: str) -> bool:
     return bool(cizgi) and all("leica" in e.dxf.layer.lower() for e in cizgi)
 
 
-def oku(path: str) -> LeicaOlcu:
+def oku(path: str, metin: str = "") -> LeicaOlcu:
     doc = ezdxf.readfile(path)
     msp = doc.modelspace()
     cizgiler = [e for e in msp if e.dxftype() == "LINE" and "2d" in e.dxf.layer.lower()]
@@ -78,45 +84,106 @@ def oku(path: str) -> LeicaOlcu:
     bosluk = math.dist(pts[0], pts[-1])
     if bosluk < 2:
         pts = pts[:-1]; numara = numara[:-1]; bosluk = 0.0
-    tezgahlar, referanslar, gecisler, ham = _mimar_kurallari(pts, numara, bulgular, bosluk)
+    tezgahlar, referanslar, gecisler, ham, teta, konturlar = _mimar_kurallari(pts, numara, bulgular, bosluk, metin)
     from shapely.ops import unary_union
     from shapely.geometry.polygon import orient
     tezgahlar = [orient(t) for t in tezgahlar]
     kontur = unary_union(tezgahlar) if len(tezgahlar) > 1 else tezgahlar[0]
+    L = LeicaOlcu(kontur, pts, numara, bosluk, olcek, bulgular, tezgahlar, referanslar, gecisler, ham=ham,
+                     teta=teta, konturlar=konturlar,
+                     cizgiler=[tuple((p.x * olcek, p.y * olcek) for p in (e.dxf.start, e.dxf.end)) for e in cizgiler])
+    _isaret_sorulari(L, metin)
+    return L
+
+
+def _isaret_sorulari(L, metin):
+    """İşaret sayılan gruplar ve konturun uzağında kalan noktalar için onay sorusu (özdenetim)."""
     from . import leica_kural as K
-    return LeicaOlcu(kontur, pts, numara, bosluk, olcek, bulgular, tezgahlar, referanslar, gecisler, ham=ham,
-                     teta=K.baskin_aci(pts))
+    isaret, kenar_no = K.not_noktalari(metin)
+    ns = [r["no"] for r in L.referanslar if r.get("grup") and r["no"] not in isaret]
+    for (P, N), ko in zip(L.ham, L.konturlar):
+        if ko is None: continue
+        hat = lambda n, p: any(n in e.adlar and abs((p[0] - e.p[0]) * e.d[1] - (p[1] - e.p[1]) * e.d[0]) < 30 for e in ko.kenarlar)   # kenarının uzantısında
+        uzak = [(n, ko.poly.exterior.distance(Point(p))) for p, n in zip(P, N) if not hat(n, p)]
+        uzak = [(n, d) for n, d in uzak if d > 75]
+        if uzak:
+            L.bulgular.append(("kritik", "Nokta " + ", ".join(f"{n} ({d:.0f} mm)" for n, d in uzak) + " bulunan tezgah kenarından uzakta; "
+                               "işaretse nota 'işaret noktaları: ...' yazın, kenarsa planı elle kontrol edin"))
+            ns += [n for n, _ in uzak if n not in isaret]
+    if ns:
+        L.sorular.append({"soru": f"Nokta {', '.join(ns)} tezgah kenarı değil, işaret mi? (gerçek oyuksa 'kenar noktaları: ...' yazın)",
+                          "oneri": ISARET_ONERI + ', '.join(ns)})
 
 
-def _mimar_kurallari(pts, numara, bulgular, bosluk):
+def _mimar_kurallari(pts, numara, bulgular, bosluk, metin=""):
     from shapely import affinity
-    from . import leica_kural as K
+    from . import leica_kural as K, mimar as M
     runs, gecisler = K.tezgahlara_ayir(pts)
     gecisler = [(numara[i], numara[j], e) for i, j, e in gecisler]
     for a, b_, e in gecisler:
         bulgular.append(("uyari", f"Nokta {a}→{b_} arası {e:.0f} mm çizgi tezgah kenarı değil, geçiş sayıldı "
                                   f"(ölçü {len(runs)} ayrı tezgaha ayrıldı)"))
-    teta = K.baskin_aci(pts)
-    tezgahlar, referanslar, ham = [], [], []
+    isaret, kenar_no = K.not_noktalari(metin); aciklar = []; dik_uc = K.not_ayarlari(metin)["dik_uc"]
+    tezgahlar, referanslar, ham, konturlar = [], [], [], []
     for k, run in enumerate(runs, 1):
         P = [pts[i] for i in run]; N = [numara[i] for i in run]
         kap = math.dist(P[0], P[-1])
         olculmus = bosluk == 0 and run[0] == 0 and run[-1] == len(pts) - 1   # kapanış çizgisi ölçüde var
         if kap > 2 and not olculmus:
-            sev = "kritik" if len(runs) == 1 and kap > 300 else "uyari"
-            bulgular.append((sev, f"Tezgah {k}: nokta {N[-1]}–{N[0]} arası {kap:.0f} mm ölçülmemiş; düz kenarla kapatıldı, teyit edin"))
-        P, N, refs = K.referanslari_ayikla(P, N)
+            acik = (N[-1], N[0], kap)
+        else:
+            acik = None
+        P, N, uclar = M.uc_olcusu(P, N)
+        for x, y in uclar:
+            bulgular.append(("bilgi", f"Nokta {x}-{y}: tezgahın dayandığı yüz ön kenarın dışından ölçülmüş; tezgah ucu bu çizgide, duvara dik kuruldu"))
+        P, N, atilan = M.geri_donusleri_at(P, N)
+        if atilan:
+            bulgular.append(("bilgi", f"Nokta {', '.join(atilan)}: ölçüm aynı çizgide geri dönmüş, tekrar noktası atıldı"))
+        P, N, refs = K.referanslari_ayikla(P, N, isaret, kenar_no)
+        aciklar.append(acik)
         ham.append((P, N))
+        grup = [r["no"] for r in refs if r.get("grup")]
+        if grup:
+            ns = ", ".join(grup); onayli = set(grup) <= isaret
+            bulgular.append(("bilgi" if onayli else "kritik",
+                             f"Nokta {ns}: düz kenardan içeri giren eğik girinti — kenar değil, işaret sayıldı"
+                             + (" (notta belirtilmiş)" if onayli else f". Doğruysa nota 'işaret noktaları: {ns}', gerçek oyuksa 'kenar noktaları: {ns}' yazın")))
         for r in refs:
             r["tezgah"] = k - 1
+            if r.get("grup"):
+                continue
             bulgular.append(("bilgi", f"Nokta {r['no']}: düz kenarda {r['derinlik']} mm tek nokta girinti — kenar değil, "
                                       f"referans işareti sayıldı (eviye/dolap ekseni olabilir)"))
         referanslar += refs
+    # Çok noktalı işaretin uzun çapraz çizgileri ana ekseni kaydırır (Zeyden: 3°); o zaman eksen temiz noktalardan bulunur.
+    # Diğer işlerde eksen bilerek ham ölçüden alınır: İntema'da ek yeri seçimi buna duyarlı.
+    grup_var = any(r.get("grup") for r in referanslar)
+    teta = K.baskin_aci([p for P, _ in ham for p in P] if grup_var else pts)
+    for k, (P, N) in enumerate(ham, 1):
+        ko = M.kontur_kur(P, N, K.baskin_aci(P), kapali=aciklar[k - 1] is None, dik_uc=dik_uc)
+        konturlar.append(ko)
+        if aciklar[k - 1]:
+            a, b_, kap = aciklar[k - 1]
+            if ko:
+                bulgular.append(("bilgi", f"Tezgah {k}: nokta {a}–{b_} arası {kap:.0f} mm ölçülmemiş; komşu kenarlar uzatılıp köşe bulundu"))
+            else:
+                bulgular.append(("kritik" if len(runs) == 1 and kap > 300 else "uyari",
+                                 f"Tezgah {k}: nokta {a}–{b_} arası {kap:.0f} mm ölçülmemiş; düz kenarla kapatıldı, teyit edin"))
+        if ko:
+            bulgular += [("uyari", f"Tezgah {k}: {u}") for u in ko.uyarilar]
+            tezgahlar.append(ko.poly)
+            continue
         dondur = [affinity.rotate(Point(p), -teta, origin=(0, 0)).coords[0] for p in P]
-        poly = affinity.rotate(K.diklestir(dondur), teta, origin=(0, 0))
+        duz = K.diklestir(dondur)
+        c = list(duz.exterior.coords)
+        egik = [math.dist(a, b) for a, b in zip(c, c[1:]) if K._sinif(a, b) == "D" and math.dist(a, b) >= K.PAH_MAX]
+        if egik:
+            bulgular.append(("kritik", f"Tezgah {k}: {len(egik)} uzun eğik kenar kaldı (en uzunu {max(egik):.0f} mm) — "
+                                       f"ölçüde kenar olmayan nokta olabilir, planı kontrol edin"))
+        poly = affinity.rotate(duz, teta, origin=(0, 0))
         tezgahlar.append(poly)
-        _kalite(poly, P, N, k if len(runs) > 1 else None, bulgular)
-    return tezgahlar, referanslar, gecisler, ham
+        _kalite(poly, P, N, k if len(ham) > 1 else None, bulgular)
+    return tezgahlar, referanslar, gecisler, ham, teta, konturlar
 
 
 def kenarlari_uygula(L: LeicaOlcu, metin: str) -> list[tuple]:
@@ -125,9 +192,11 @@ def kenarlari_uygula(L: LeicaOlcu, metin: str) -> list[tuple]:
     from shapely.ops import unary_union
     ay = K.not_ayarlari(metin); L.ayar = ay
     bul = []
+    if any(L.konturlar):
+        return _kenarlari_uygula_yeni(L, ay)
     if ay["alin_kenar"] is None:
-        bul.append(("uyari", "Notta alın kenarları yok (ör. 'alın kenarları: 23-26, 1-2'); tüm kenarlar duvar kabul edildi, "
-                             "ön taşma ve alın parçaları eklenmedi"))
+        bul.append(("kritik", "Notta alın kenarları yok; ön taşma ve alın parçaları eklenmedi. "
+                              "Nota 'alın kenarları: 23-26, 1-2' ya da 'alın yok' yazın"))
     L.kenarlar = []
     for k, (t, (P, N)) in enumerate(zip(L.tezgahlar, L.ham)):
         tur = K.kenar_turleri(t, P, N, ay["alin_kenar"])
@@ -144,15 +213,262 @@ def kenarlari_uygula(L: LeicaOlcu, metin: str) -> list[tuple]:
     return bul
 
 
+DUVAR_PAYI, UC_PAYI, EVIYE_ON = 5.0, 2.0, 105.0     # mimarın lazer noktaları üstündeki planlarından okundu (mm)
+
+
+def _duvar_payi(kenarlar, i, nok, pay=None):
+    """Duvar kenarı 5 mm içeri; duvar arada içeri bombe yapıyorsa en çıkıntılı noktadan 5 mm.
+    Kolun yan duvara dayanan ucu 2 mm içeri."""
+    e = kenarlar[i]
+    if pay is None and (kenarlar[i - 1].on or kenarlar[(i + 1) % len(kenarlar)].on):
+        return UC_PAYI
+    ic = [-((nok[n][0] - e.p[0]) * e.d[1] - (nok[n][1] - e.p[1]) * e.d[0]) for n in e.adlar if n in nok]
+    return (DUVAR_PAYI if pay is None else pay) + max([v for v in ic if v <= 5.0] + [0.0])      # daha büyüğü bombe değil, ayrı ölçülmüş nokta (z-o 15–17)
+
+
+def _duvar_cizgisi(ko, nok, a, b, bul):
+    """Notta 'duvar çizgisi 13-14': köşeyi eğik kesen kısa duvar; tezgah köşesi bu çizgide biter."""
+    from . import mimar as M
+    if a not in nok or b not in nok:
+        bul.append(("kritik", f"Notta 'duvar çizgisi {a}-{b}' için yazılan nokta ölçüde yok")); return
+    p, q = nok[a], nok[b]; u = math.dist(p, q); d = ((q[0] - p[0]) / u, (q[1] - p[1]) / u); m = ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)
+    kose = M.kose_noktalari(ko.kenarlar); i = min(range(len(kose)), key=lambda i: math.dist(kose[i], m))
+    e, f = ko.kenarlar[i - 1], ko.kenarlar[i]
+    if d[0] * (e.d[0] + f.d[0]) + d[1] * (e.d[1] + f.d[1]) < 0: d = (-d[0], -d[1])
+    if math.dist(kose[i], m) > 500 or e.d[0] * d[1] - e.d[1] * d[0] <= 0 or d[0] * f.d[1] - d[1] * f.d[0] <= 0:
+        bul.append(("kritik", f"Notta 'duvar çizgisi {a}-{b}' bir tezgah köşesini kesmiyor")); return
+    ko.kenarlar.insert(i, M.Kenar("D", 1, p, d, [a, b]))
+    bul.append(("bilgi", f"Tezgah köşesi {a}-{b} duvarına göre eğik kesildi (not)"))
+
+
+def _kenar_yeri(L, a, b, soldan, mm):
+    """Ön kenarda, tezgahın o hizadaki ucundan ölçülen yer (kağıttaki 'soldan 120'): (tezgah sırası, kenar, nokta) ya da None."""
+    from . import mimar as M
+    from shapely.geometry import LineString
+    for k, ko in enumerate(L.konturlar):
+        if ko is None: continue
+        e = next((e for e in ko.kenarlar if a in e.adlar and b in e.adlar and not e.basamak), None)
+        if e is None: continue
+        ham = M.kose_noktalari(ko.kenarlar); i = ko.kenarlar.index(e); p, q = ham[i], ham[(i + 1) % len(ham)]
+        n = (-e.d[1] * 3, e.d[0] * 3); o = ((p[0] + q[0]) / 2 + n[0], (p[1] + q[1]) / 2 + n[1])
+        kes = Polygon(ham).buffer(0).intersection(LineString([(o[0] - e.d[0] * 9000, o[1] - e.d[1] * 9000), (o[0] + e.d[0] * 9000, o[1] + e.d[1] * 9000)]))
+        s = min(getattr(kes, "geoms", [kes]), key=lambda g: g.distance(Point(o)))
+        v = sorted((c[0] - e.p[0]) * e.d[0] + (c[1] - e.p[1]) * e.d[1] for c in (s.coords[0], s.coords[-1]))
+        t = v[0] + mm if soldan else v[1] - mm           # iç taraf solda: odadan bakanın sağı kenarın gidiş yönüdür
+        return k, e, (e.p[0] + e.d[0] * t, e.p[1] + e.d[1] * t), p, q
+    return None
+
+
+def _kenar_adi(e):
+    ad = sorted((int(x) for x in e.adlar if x.isdigit()))
+    return f"{ad[0]}-{ad[-1]}" if len(ad) > 1 else (e.adlar[0] if e.adlar else "?")
+
+
+def _not_noktalarini_denetle(L, ay):
+    """Notta geçen nokta numarası ölçüde yoksa sessizce yutulmaz, iş durur."""
+    var = set(L.numaralar); bul = []
+    def bak(ad, ns):
+        yok = sorted({n for n in ns if n not in var}, key=lambda n: int(n) if n.isdigit() else 0)
+        if yok:
+            bul.append(("kritik", f"Notta '{ad}' için yazılan nokta ölçüde yok: {', '.join(yok)}"))
+    bak("açık uç", [n for c in ay["acik_uc"] or () for n in c])
+    bak("alın kenarları", [n for c in ay["alin_kenar"] or () for n in c])
+    bak("uzat", [n for a, b, _ in ay["uzatma"] for n in (a, b)])
+    bak("uç dik", [n for c in ay["dik_uc"] for n in c]); bak("ayak", [n for c in ay["ayak"] for n in c[:2] if n])
+    for a, b, _ in ay["kenar_alin"]:
+        if not any(ko and any(a in e.adlar and b in e.adlar for e in ko.kenarlar) for ko in L.konturlar):
+            bul.append(("kritik", f"Notta 'alın {a}-{b}' bir tezgah kenarına denk gelmiyor"))
+    for a, b, _ in ay["uzatma"]:
+        if a in var and b in var and not any(ko and any(a in e.adlar and b in e.adlar and not e.basamak for e in ko.kenarlar) for ko in L.konturlar):
+            bul.append(("kritik", f"Notta 'uzat {a}-{b}': bu iki nokta aynı kenarda değil, uzatma yapılamadı"))
+    if ay["davlumbaz"]:
+        bak("davlumbaz", ay["davlumbaz"][2:])
+        if not ay["panel_mm"]:
+            bul.append(("kritik", "Davlumbaz çıkıntısı için tezgah arası panel yüksekliği de gerekli (ör. 'tezgah arası 60 cm')"))
+    elif ay["davlumbaz_eksik"]:
+        bul.append(("kritik", "Notta davlumbaz var ama ölçüsü ya da yeri okunamadı; 'davlumbaz 700x197 yer 8-9' gibi yazın ya da 'davlumbaz yok' yazın"))
+    return bul
+
+
+def _panel_denetle(L, ay):
+    """Panel, pencere ve davlumbaz notunu tasarımdan önce dener; hata varsa iş onayda durur."""
+    if ay["panel_not_hatasi"]:
+        return [("kritik", m) for m in ay["panel_not_hatasi"]]
+    if not ay["panel_mm"]:
+        if ay["panel_yok"] or ay["pencere"] or ay["panel_boy"] or ay["kesik"] or ay["kesik_sol"] or ay["panel_h"]:
+            return [("kritik", "Notta panel, pencere ya da priz satırı var ama genel panel yüksekliği yok; 'tezgah arası 60 cm' gibi yazın")]
+        return []
+    eksik = sorted({n for c in ay["panel_yok"] for n in c} | {n for c in ay["panel_boy"] for n in c} | {n for c in ay["panel_h"] for n in c} | {n for k in ay["kesik_sol"] for n in k[3:5]} | {n for c in ay["cila"] for n in c[:2]} | {n for w, a, tip, b in ay["pencere"] + [(k[1], *k[3:6]) for k in ay["kesik"]] for n in ((a, b) if tip == "-" else (a,))}, key=int)
+    eksik = [n for n in eksik if n not in set(L.numaralar)]
+    if eksik:
+        return [("kritik", f"Notta panel/pencere/priz için yazılan nokta ölçüde yok: {', '.join(eksik)}")]
+    if ay["davlumbaz"] and not set(ay["davlumbaz"][2:]) <= set(L.numaralar):
+        return []                                   # nokta hatası zaten bildirildi
+    try:
+        paneller(L, 1e9)
+    except ValueError as e:
+        return [("kritik", str(e))]
+    d = [f"{w['ad']} ({w['u']:.0f} mm)" for w in _duvarlar(L) if not w["yok"]]
+    return [("uyari", "Panel çıkacak duvarlar: " + (", ".join(d) or "yok") + ". Panel gelmeyen duvar varsa 'panel yok: 3-4', "
+             "pencere varsa 'pencere 1200 yer 15+400 tezgahtan 285' (altında panel kalmıyorsa 'pencere: 14-19') yazın")]
+
+
+def _duvarlar(L):
+    """Panel gelebilecek duvar kenarları (≥600 mm) ve 'panel yok' notuna göre durumu."""
+    ay = L.ayar; out = []
+    adlar = L.kenar_adlari or [[()] * len(tt) for tt in L.kenarlar]
+    for k, (tt, nn) in enumerate(zip(L.kenarlar, adlar), 1):
+        for (a, b, tur), ns in zip(tt, nn):
+            if tur == "duvar" and math.dist(a, b) >= 600:
+                s = sorted({int(n) for n in ns if n.isdigit()})
+                out.append({"k": k, "a": a, "b": b, "u": math.dist(a, b), "adlar": ns, "yok": False,
+                            "h": ay.get("panel_mm") or 0, "ad": f"{s[0]}-{s[-1]}" if len(s) > 1 else (str(s[0]) if s else "?")})
+    for x, y in ay.get("panel_yok") or ():
+        i, j = int(x), int(y)
+        icinde = lambda n: i <= n <= j if i <= j else (n >= i or n <= j)
+        bulunan = [w for w in out if sum(n.isdigit() and icinde(int(n)) for n in w["adlar"]) >= 2]
+        if not bulunan:
+            raise ValueError(f"Notta 'panel yok: {x}-{y}' bir duvara denk gelmiyor. Duvarlar: {', '.join(w['ad'] for w in out)}")
+        for w in bulunan: w["yok"] = True
+    for (x, y), boylar in (ay.get("panel_boy") or {}).items():
+        i, j = int(x), int(y)
+        icinde = lambda n: i <= n <= j if i <= j else (n >= i or n <= j)
+        bulunan = [w for w in out if sum(n.isdigit() and icinde(int(n)) for n in w["adlar"]) >= 2]
+        if len(bulunan) != 1:
+            raise ValueError(f"Notta 'panel {x}-{y}' tek bir duvara denk gelmiyor. Duvarlar: {', '.join(w['ad'] for w in out)}")
+        if bulunan[0]["yok"]:
+            raise ValueError(f"Notta {bulunan[0]['ad']} duvarı için hem panel boyu hem 'panel yok' yazılmış")
+        if sum(boylar) > bulunan[0]["u"] + 150:
+            raise ValueError(f"Notta 'panel {x}-{y}' toplamı {sum(boylar):.0f} mm, duvar {bulunan[0]['u']:.0f} mm")
+        bulunan[0]["boylar"] = boylar
+    for (x, y), h in (ay.get("panel_h") or {}).items():
+        i, j = int(x), int(y)
+        icinde = lambda n: i <= n <= j if i <= j else (n >= i or n <= j)
+        bulunan = [w for w in out if sum(n.isdigit() and icinde(int(n)) for n in w["adlar"]) >= 2]
+        if len(bulunan) != 1:
+            raise ValueError(f"Notta 'panel yüksekliği {x}-{y}' tek bir duvara denk gelmiyor. Duvarlar: {', '.join(w['ad'] for w in out)}")
+        if bulunan[0]["yok"]:
+            raise ValueError(f"Notta {bulunan[0]['ad']} duvarı için hem panel yüksekliği hem 'panel yok' yazılmış")
+        uc = h if isinstance(h, tuple) else (h, h)
+        if not 50 <= min(uc) <= max(uc) <= 3000:
+            raise ValueError(f"Notta 'panel yüksekliği {x}-{y}' {min(uc):.0f} mm; ölçü birimini kontrol edin (ör. 120 cm)")
+        bulunan[0]["h"] = min(uc); bulunan[0]["uc"] = uc          # iki ucu farklıysa üstü eğik panel
+    return out
+
+
+def _kenarlari_uygula_yeni(L: LeicaOlcu, ay: dict) -> list[tuple]:
+    """Ön kenarlar ölçüden bulunur; açık uçlar, uzatma ve alın istisnaları nottan gelir."""
+    from . import leica_kural as K, mimar as M
+    from shapely.ops import unary_union
+    bul, sorular = [], []
+    ek_alin = ay["acik_uc"] or set()
+    bul += _not_noktalarini_denetle(L, ay); ozel = set()
+    L.kenarlar = []; L.paylar = []; L.kenar_adlari = []
+    for k, ko in enumerate(L.konturlar):
+        if ko is None:
+            pts = list(L.tezgahlar[k].exterior.coords)[:-1]
+            L.kenarlar.append([(a, b, "duvar") for a, b in zip(pts, pts[1:] + pts[:1])]); L.paylar.append(None); L.kenar_adlari.append([()] * len(pts))
+            bul.append(("kritik", f"Tezgah {k + 1}: kenarlar ayrıştırılamadı, planı elle kontrol edin"))
+            continue
+        P, N = L.ham[k]
+        secili = ay["alin_kenar"] if ay["alin_kenar"] is not None else ek_alin
+        sirali = {tuple(sorted(c, key=int)) for c in secili}
+        ciftler = lambda e: [tuple(sorted(c, key=lambda x: int(x) if x.isdigit() else 0)) for c in zip(e.adlar, e.adlar[1:])]
+        # kenarın yalnız bir ucu alınlıysa (ör. yarımada duvardan ayrıldıktan sonra) kenar o noktada ayrılır
+        for ad in [x for e in list(ko.kenarlar) if not e.basamak and (ay["alin_kenar"] is None) and not e.on for x in e.adlar[1:-1]]:
+            e = next((e for e in ko.kenarlar if ad in e.adlar[1:-1] and not e.basamak), None)
+            if e is None:
+                continue
+            j = e.adlar.index(ad); c = ciftler(e)
+            sol, sag = [x in sirali for x in c[:j]], [x in sirali for x in c[j:]]
+            if sol and sag and sol[-1] != sag[0]:
+                M.kenari_bol(ko, ad, P, N)
+        for e in ko.kenarlar:
+            var = any(c in sirali for c in ciftler(e))
+            if ay["alin_kenar"] is not None:
+                e.on = var or (e.basamak and e.on)
+            elif var:
+                e.on = True
+        for a, b, u in ay["uzatma"]:
+            e = next((e for e in ko.kenarlar if a in e.adlar and b in e.adlar and not e.basamak), None)
+            if e:
+                e.p = (e.p[0] + e.d[1] * u, e.p[1] - e.d[0] * u)
+                bul.append(("bilgi", f"Nokta {a}-{b} kenarı {u:.0f} mm dışa uzatıldı (not)"))
+        for a, b in ay["duvar_cizgi"]:
+            _duvar_cizgisi(ko, dict(zip(L.numaralar, L.noktalar)), a, b, bul)
+        ham = M.kose_noktalari(ko.kenarlar); dp = ay["duvar_payi"]
+        pay = [ay["on_tasma"] if e.on else -((DUVAR_PAYI if dp is None else dp) if e.basamak else _duvar_payi(ko.kenarlar, i, dict(zip(N, P)), dp)) for i, e in enumerate(ko.kenarlar)]
+        for x, y_, v in ay["kenar_tasma"]:                    # kenara özel taşma (eksi: içeri)
+            hedefler = [i for i, e in enumerate(ko.kenarlar) if x in e.adlar and y_ in e.adlar]
+            for i in hedefler: pay[i] = v
+            if hedefler: ozel.add((x, y_))
+        pts = M.kose_noktalari(ko.kenarlar, pay)
+        poly = Polygon(pts)
+        if not poly.is_valid:
+            bul.append(("kritik", f"Tezgah {k + 1}: paylar uygulanınca kontur bozuldu, planı kontrol edin")); poly = ko.poly; pay = [0.0] * len(pay); pts = ham
+        L.tezgahlar[k] = poly; L.paylar.append(pay)
+        L.kenarlar.append([(a, b, "alin" if e.on else "duvar") for a, b, e in zip(pts, pts[1:] + pts[:1], ko.kenarlar) if math.dist(a, b) > 1])
+        L.kenar_adlari.append([tuple(e.adlar) for a, b, e in zip(pts, pts[1:] + pts[:1], ko.kenarlar) if math.dist(a, b) > 1])
+        if ay["alin_kenar"] is None and ay["acik_uc"] is None:
+            if ko.on_bulundu:
+                uc = [_kenar_adi(e) for i, e in enumerate(ko.kenarlar) if not e.on and not e.basamak
+                      and (ko.kenarlar[i - 1].on or ko.kenarlar[(i + 1) % len(ko.kenarlar)].on)]
+                sorular.append({"soru": f"Tezgah {k + 1}: {' ve '.join(uc)} uçları duvara mı dayanıyor? Açıkta kalan uç alınlı kesilir.", "oneri": "açık uç yok"})
+                on = ", ".join(_kenar_adi(e) for e in ko.kenarlar if e.on and not e.basamak)
+                bul.append(("bilgi", f"Tezgah {k + 1}: ön (alın) kenarlar ölçüden bulundu: {on}"))
+            else:
+                sorular.append({"soru": f"Tezgah {k + 1}: hangi kenarlar açıkta (alınlı)?", "oneri": "açık uç yok"})
+    if not ay["arka_belli"]:
+        sorular.append({"soru": "Duvar kenarına ne gelecek? (arka çıta 4 cm / tezgah arası 60 cm / arka yok)", "oneri": "arka çıta 4 cm"})
+    if not ay["tasma_belli"] and any(ko and any(e.on for e in ko.kenarlar) for ko in L.konturlar):
+        sorular.append({"soru": "Ön taşma kaç mm? (Eski işlerde 6, 10, 20, 25 ve 30 oldu; parça boyunu da etkiler.)", "oneri": "ön taşma 20"})
+    bul += [("kritik", f"{s['soru']} Nota yazın, ör. '{s['oneri']}'") for s in sorular]
+    bul += [("kritik", m) for m in ay["tasma_hatasi"]]
+    for x, y_, _ in ay["kenar_tasma"]:
+        if (x, y_) not in ozel:
+            bul.append(("kritik", f"Notta 'taşma {x}-{y_}' bir kenara denk gelmiyor; aynı kenardaki iki noktayı yazın"))
+    n_alin = sum(e[2] == "alin" for tt in L.kenarlar for e in tt)
+    dp = ay["duvar_payi"]
+    bul.append(("bilgi", f"{n_alin} alın kenarı {ay['on_tasma']:g} mm dışa taşırıldı, " + ("duvar kenarları 5 mm, yan duvara dayanan uçlar 2 mm içeri çekildi" if dp is None else f"duvar kenarları ve uçlar {dp:g} mm içeri çekildi (not)")))
+    if dp is not None and dp < 2:
+        bul.append(("uyari", f"Notta duvar payı {dp:g} mm; lazerin kendi hatası 1–2 mm, tezgah duvara sıkışabilir. {dp:g} cm ise {dp * 10:g} mm yazın"))
+    L.kontur = unary_union(L.tezgahlar) if len(L.tezgahlar) > 1 else L.tezgahlar[0]
+    bul += _panel_denetle(L, ay)
+    L.bulgular += bul; L.sorular += sorular
+    return bul
+
+
+KERF = 4.0
+
+
+def ek_tezgah(t):
+    """Lazerde olmayan küçük tezgah (kağıttan): (kontur, [(ad, alınlı kenar)]). Önü altta; ön ve arka boyu farklıysa iki yana eşit açılır."""
+    on, arka, h, kenar = t; f = (on - arka) / 2; x = min(0.0, f)
+    p = [(-x, 0), (on - x, 0), (on - f - x, h), (f - x, h)]
+    yan = {"on": ("ön", p[0], p[1]), "sag": ("sağ", p[1], p[2]), "arka": ("arka", p[2], p[3]), "sol": ("sol", p[3], p[0])}
+    from shapely.geometry import LineString
+    return Polygon(p), [(yan[k][0], LineString(yan[k][1:])) for k in ("on", "sag", "arka", "sol") if k in kenar]
+
+
 def aksesuarlar(L: LeicaOlcu, max_boy: float):
     """Alın şeritleri (alın kenarları) ve arka çıtalar (duvar kenarları): [(tip, uzunluk, en, açıklama)]."""
-    out = []
+    out, alin, onde = [], [], []
     ay = L.ayar or {}
+    def ad_(k, i):
+        try: s = sorted(int(n) for n in L.kenar_adlari[k - 1][i] if n.isdigit())
+        except IndexError: s = []
+        return f"{s[0]}-{s[-1]}" if len(s) > 1 else f"kenar {i + 1}"
     for k, kenarlar in enumerate(L.kenarlar, 1):
         for i, (a, b, tur) in enumerate(kenarlar):
-            u = math.dist(a, b)
+            u = math.dist(a, b); ns = L.kenar_adlari[k - 1][i] if L.kenar_adlari else ()
             if tur == "alin":
-                en, tip, ad = ay.get("alin_mm", 40) + ay.get("gonye_payi", 2), "alin", "alın (45° gönye)"
+                ozel = next((v for x, y, v in ay.get("kenar_alin") or () if x in ns and y in ns), None)
+                if ozel:                                     # bu kenarın alnı derin: şeritten değil, kendi parçasından
+                    onde.append(("alin", u, ozel, f"Alın {ad_(k, i)}, {ozel:.0f} mm yüksek (45° gönye)")); continue
+                for x, y, w, h in ay.get("ayak") or ():
+                    if x in ns and y in ns: u -= w            # ayağın geldiği kısma şerit gitmez
+                if u > 30: alin.append((u, f"{ad_(k, i)} ({u:.0f})"))
+                continue
             elif ay.get("cita_mm", 40) and u >= 200:
                 en, tip, ad = ay.get("cita_mm", 40), "supurgelik", "arka çıta"
             else:
@@ -160,7 +476,22 @@ def aksesuarlar(L: LeicaOlcu, max_boy: float):
             adet = max(1, math.ceil(u / max_boy))
             for j in range(adet):
                 out.append((tip, u / adet, en, f"Tezgah {k} kenar {i + 1} {ad}" + (f" {j + 1}/{adet}" if adet > 1 else "")))
-    return out
+    for j, t in enumerate(ay.get("ek_tezgah") or (), 1):
+        alin += [(s.length, f"E{j} {ad} ({s.length:.0f})") for ad, s in ek_tezgah(t)[1]]
+    onde += [("alin", w, h, "Ayak" + (f" {x}-{y}" if x else "") + " (üstü 45° gönye)") for x, y, w, h in ay.get("ayak") or ()]
+    # Mimar alını kenar kenar değil plaka boyunda şerit keser; kenarlar bu şeritlerden çıkar. Eni taş kalınlığıdır.
+    boy = max_boy; en = ay.get("serit_mm") or (not ay.get("alin_belli") and ay.get("kalinlik_mm")) or (ay.get("alin_mm", 40) + (ay.get("gonye_payi", 2) if ay.get("alin_belli") else 0))
+    is_ = []
+    for u, ad in alin:
+        n = max(1, math.ceil(u / boy)); is_ += [(u / n, ad + (f" {j + 1}/{n}" if n > 1 else "")) for j in range(n)]
+    serit = []
+    for u, ad in sorted(is_, reverse=True):
+        s = next((s for s in serit if s[0] + u + KERF * len(s[1]) <= boy), None)
+        if s: s[0] += u; s[1].append(ad)
+        else: serit.append([u, [ad]])
+    onde += [("alin", boy, en, "Alın şeridi (45° gönye): " + " + ".join(a)) for _, a in serit]
+    onde += [("serit", u, e, "Düz şerit (not)" if e <= 100 else "Ek parça (not)") for n, u, e in ay.get("ek_serit") or () for _ in range(n)]
+    return onde + out
 
 
 def _kalite(poly, pts, numara, k, bulgular):
@@ -196,9 +527,21 @@ def bosluklari_yerlestir(L: LeicaOlcu, metin: str) -> list[tuple]:
     for k, t in enumerate(L.tezgahlar):
         for y in K.referans_yuvalari([r for r in L.referanslar if r["tezgah"] == k], t):
             y["tezgah"] = k; yuvalar.append(y)
+    yerli, tanimlar = [t for t in tanimlar if t.get("yer")], [t for t in tanimlar if not t.get("yer")]
+    for t in yerli:
+        s = _yere_koy(L, t)
+        if s is None:
+            L.sorular.append({"soru": f"{t['tur'].capitalize()} kesim ölçüsü? ({t['dolap']:.0f} mm dolap, yeri belli)", "oneri": f"{t['tur']} 760x440 r15 " + t["ad"][t["ad"].lower().find("kenar"):]})
+            bul.append(("kritik", f"{t['tur'].capitalize()} kesim ölçüsü notta yok ({t['dolap']:.0f} mm dolap): boşluk açılmadı, yeri planda kesik çizgiyle gösterildi")); continue
+        if isinstance(s, str):
+            bul.append(("kritik", s)); continue
+        g, k = s
+        L.tezgahlar[k] = L.tezgahlar[k].difference(g); L.bosluklar.append((g, t))
+        bul.append(("bilgi", f"{t['tur'].capitalize()} {t['w']:.0f}×{t['h']:.0f} R{t['r']:g}: {t['yer'][0]}{t['yer'][1]}{t['yer'][2]} yerine konuldu"))
+        yuvalar = [y for y in yuvalar if not Point(y["merkez"]).within(g)]
     for y, t in zip(yuvalar, tanimlar):
         if not t["w"]:
-            bul.append(("uyari", f"{t['tur'].capitalize()} '{t['ad']}' ölçüsü bilinmiyor; nokta {y['refler'][0]}–{y['refler'][1]} arası boş bırakıldı"))
+            bul.append(("kritik", f"{t['tur'].capitalize()} '{t['ad']}' ölçüsü bilinmiyor; nokta {y['refler'][0]}–{y['refler'][1]} arası boş bırakıldı"))
             continue
         tez = L.tezgahlar[y["tezgah"]]
         g = K.yuvarlak_dikdortgen(*y["merkez"], t["w"], t["h"], min(t["r"], t["h"] / 2 - 1), y["aci"])
@@ -209,13 +552,382 @@ def bosluklari_yerlestir(L: LeicaOlcu, metin: str) -> list[tuple]:
         L.bosluklar.append((g, t))
         bul.append(("bilgi", f"{t['tur'].capitalize()} {t['w']:.0f}×{t['h']:.0f} R{t['r']:g}: nokta {y['refler'][0]}–{y['refler'][1]} işaretlerinin ortasına yerleştirildi"))
     for y in yuvalar[len(tanimlar):]:
-        bul.append(("uyari", f"Nokta {y['refler'][0]}–{y['refler'][1]} arası {y['genislik']:.0f} mm işaretlenmiş ama notta eviye/ocak yok — boşluk açılmadı"))
+        bul.append(("kritik", f"Nokta {y['refler'][0]}–{y['refler'][1]} arası {y['genislik']:.0f} mm işaretlenmiş ama notta eviye/ocak yok — boşluk açılmadı"))
     for t in tanimlar[len(yuvalar):]:
         bul.append(("kritik", f"Notta {t['tur']} var ama ölçüde yeri işaretlenmemiş — yerini teyit edin"))
+    eviye, ocak = K.bosluk_belirtilmis(metin)
+    if not eviye and not ocak:
+        cift = _isaret_cifti(L)
+        L.sorular.append({"soru": "Eviye ve ocak ölçüsü ile yeri?" + (f" Ölçüde {' ve '.join(cift)} işaretli." if cift else ""),
+                          "oneri": f"ocak 560x490 r5 yer {cift[0]}" if cift else "eviye 840x480 r17.5 yer 4+700"})
+        bul.append(("kritik", "Notta eviye/ocak bilgisi yok, boşluk açılmadı. Ölçüsünü yazın ya da 'boşluk yok' yazın"))
+    elif not (eviye and ocak):
+        ad = "ocak" if eviye else "eviye"
+        L.sorular.append({"soru": f"Notta {ad} geçmiyor. Yoksa '{ad} yok' yazın; varsa ölçüsünü ve yerini yazın.", "oneri": f"{ad} yok"})
+        bul.append(("kritik", f"Notta {ad} geçmiyor; varsa ölçüsünü ve yerini, yoksa '{ad} yok' yazın"))
     from shapely.ops import unary_union
     L.kontur = unary_union(L.tezgahlar) if len(L.tezgahlar) > 1 else L.tezgahlar[0]
     L.bulgular += bul
     return bul
+
+
+ISARET_ONERI = "işaret noktaları: "
+
+
+def sablon(L: LeicaOlcu) -> str:
+    """Bu ölçünün nokta numaralarıyla doldurulacak not kalıbı. Tahminler yalnız '#' ipucu olarak yazılır, cevap sayılmaz."""
+    from . import leica_kural as K
+    grup = [n for s in L.sorular if s["oneri"].startswith(ISARET_ONERI) for n in s["oneri"][len(ISARET_ONERI):].split(", ")]
+    if not L.kenarlar:
+        kenarlari_uygula(L, "")
+    on, uc, duvar, enuzun = [], [], [], 0.0
+    for ko in L.konturlar:
+        if ko is None: continue
+        n = len(ko.kenarlar)
+        for i, e in enumerate(ko.kenarlar):
+            if e.basamak or len([x for x in e.adlar if x.isdigit()]) < 2: continue
+            if e.on: on.append(_kenar_adi(e))
+            elif ko.kenarlar[i - 1].on or ko.kenarlar[(i + 1) % n].on: uc.append(_kenar_adi(e))
+    for tt in L.kenarlar:
+        enuzun = max([enuzun] + [math.dist(a, b) for a, b, _ in tt])
+    if any(L.konturlar):
+        L.ayar = L.ayar or K.not_ayarlari("")
+        duvar = [f"{d['ad']} ({d['u']:.0f} mm)" for d in _duvarlar(L)]
+    yer = _isaret_cifti(L) + [f"{y['refler'][0]}-{y['refler'][1]}" for k, t in enumerate(L.tezgahlar, 1)
+                               for y in K.referans_yuvalari([r for r in L.referanslar if r["tezgah"] == k], t)]
+    ip = lambda bas, l: f"{bas}: {', '.join(l)}" if l else ""
+    satir = [("İş adı: ", ""),
+             ("eviye ___x___ r___ yer ___", ((ip("işaretli yer", yer) + " (eviye mi ocak mı, siz seçin)" if yer else "") or "yer 8-9 = iki nokta ortası, yer 32+606 = 32'den 606 mm") + "; sonuna alttan ya da üstten yazın"),
+             ("ocak ___x___ r___ yer ___", "yoksa satırı 'ocak yok' yapın")]
+    if grup:
+        satir.append(("işaret noktaları: ___", f"şüpheli: {', '.join(grup)}; gerçek oyuksa 'kenar noktaları: ...' yazın"))
+    satir += [("açık uç: ___", (ip("uçlar", uc) + "; " if uc else "") + "hepsi duvardaysa: yok"),
+              ("ön taşma ___", ip("ön kenarlar", on)),
+              ("taş: ___ cm", "taşın adı ve kalınlığı, ör. Milet 4 cm; alın şeridinin eni buradan gelir"),
+              ("alın şeridi ___ mm", "boş kalırsa taş kalınlığı"),
+              ("tezgah arası ___ cm", "ya da: arka çıta 4 cm / arka yok"),
+              ("plaka ___x___", "boş kalırsa 3200x1600"),
+              None,
+              ("davlumbaz ___ yer ___", "davlumbazın eni, ör. 700 yer 8-9; 20 cm çıkıntı ve üst parça kendiliğinden eklenir"),
+              ("panel yok: ___", ip("duvarlar", duvar)),
+              ("panel yüksekliği ___: ___ cm", "yalnız bir duvarın yüksekliği farklıysa, ör. 6-8: 120 cm"),
+              ("pencere ___ yer ___ tezgahtan ___", "pencere eni, ortasının yeri ve tezgahtan yüksekliği (mm), ör. 643 yer 14+220 tezgahtan 285"),
+              ("pencere: ___", "altında da panel gelmeyen aralık, iki nokta"),
+              ("priz ___x___ yer ___ tezgahtan ___", "her delik için ayrı satır, ör. 122x63 yer 18+217 tezgahtan 158"),
+              ("panel ___: ___", "duvar ve panel boyları, ör. 5-12: 613+2874"),
+              ("priz ___'li duvar ___ soldan ___ üstten ___", "ölçü kağıdındaki gibi panelin sol ve üst kenarından, ör. priz 4'lü duvar 8-12 soldan 2350 üstten 340"),
+              ("panel yüksekliği ___: ___-___ cm", "panelin sol ve sağ ucu farklıysa, ör. 8-12: 63,2-62,7 cm"),
+              ("kalınlık düş ___ cm", "panel yükseklikleri dolap üstünden ölçüldüyse tezgah kalınlığı düşülür, ör. 3,8 cm"),
+              ("duvar payı ___ mm", "duvar kenarları ne kadar içeri; boş kalırsa 5 mm"),
+              ("taşma ___: ___", "yalnız bir kenar farklıysa, ör. 4-7: 0"),
+              ("uzat ___: ___", "ölçüden uzun yapılacak kenar"),
+              ("ek parça ___x___", "lazerde olmayan düz parça, ör. pencere altı 880x70")]
+    if enuzun > 3200:
+        satir.append(("uzun parça ___", f"en uzun kenar {enuzun:.0f} mm, plakaya sığmayabilir"))
+    out = []
+    for s in satir:
+        if s is None: out += ["", "# Yalnız işinizde varsa doldurun"]
+        else: out.append(s[0] + (f"   # {s[1]}" if s[1] else ""))
+    return "\n".join(out)
+
+
+def _isaret_cifti(L):
+    g = {}
+    for r in L.referanslar:
+        if r.get("grup"):
+            g.setdefault((r["tezgah"], r["kenar"]), []).append(r["no"])
+    return [f"{v[0]}-{v[-1]}" for v in g.values() if len(v) >= 2]
+
+
+def _kol(poly, m, d):
+    """m noktasından geçen, d yönüne dik kesitte tezgah parçası (en yakın)."""
+    from shapely.geometry import LineString
+    n = (-d[1], d[0])
+    ic = poly.intersection(LineString([(m[0] - n[0] * 4000, m[1] - n[1] * 4000), (m[0] + n[0] * 4000, m[1] + n[1] * 4000)]))
+    p = [g for g in getattr(ic, "geoms", [ic]) if g.length > 100]
+    return min(p, key=lambda g: g.distance(Point(m))) if p else None
+
+
+def _yere_koy(L: LeicaOlcu, t: dict):
+    """Notta yeri verilen boşluk: 'yer 15-16' iki noktanın ortası, 'yer 4+700' 4 numaradan kenar boyunca 700 mm.
+    Derinlikte mimar kuralı: ocak ve üstten eviye ortada; öbür eviye önden en çok 105 mm."""
+    from . import leica_kural as K, mimar as M
+    if t.get("kenar"):
+        r = _kenar_yeri(L, *t["kenar"])
+        if r is None:
+            return f"{t['tur'].capitalize()}: {t['kenar'][0]}-{t['kenar'][1]} bir tezgah kenarı değil"
+        k, e, m, p, q = r
+        return _bosluk_koy(L, t, k, e, m, "{}{}{} mm".format(*t["yer"]), True)
+    a, tip, b = t["yer"]
+    nok = dict(zip(L.numaralar, L.noktalar))
+    if a not in nok or (tip == "-" and b not in nok):
+        return f"{t['tur'].capitalize()}: ölçüde {a}{tip}{b} noktası yok"
+    if tip == "-":
+        m = ((nok[a][0] + nok[b][0]) / 2, (nok[a][1] + nok[b][1]) / 2)
+    en = None
+    for k, ko in enumerate(L.konturlar):
+        if ko is None: continue
+        ham = M.kose_noktalari(ko.kenarlar)
+        for i, e in enumerate(ko.kenarlar):
+            if e.basamak: continue
+            p, q = ham[i], ham[(i + 1) % len(ham)]
+            u = math.dist(p, q)
+            if tip == "+":
+                if a not in e.adlar: continue
+                skor = -u
+            else:
+                ab = (nok[b][0] - nok[a][0], nok[b][1] - nok[a][1]); lab = math.hypot(*ab) or 1
+                if abs(ab[0] * e.d[0] + ab[1] * e.d[1]) / lab < 0.95: continue
+                v = (m[0] - p[0]) * e.d[0] + (m[1] - p[1]) * e.d[1]
+                if not 0 <= v <= u: continue
+                skor = abs(M._uzaklik(e.p, e.d, m)) - (1 if e.on else 0)
+            if en is None or skor < en[0]:
+                en = (skor, k, e, p, q)
+    if en is None:
+        return f"{t['tur'].capitalize()}: {a}{tip}{b} için uygun kenar bulunamadı"
+    _, k, e, p, q = en
+    if tip == "+":
+        va = (nok[a][0] - e.p[0]) * e.d[0] + (nok[a][1] - e.p[1]) * e.d[1]
+        s = lambda c: (c[0] - e.p[0]) * e.d[0] + (c[1] - e.p[1]) * e.d[1]
+        va = va + float(b) if abs(s(q) - va) >= abs(s(p) - va) else va - float(b)
+        m = (e.p[0] + e.d[0] * va, e.p[1] + e.d[1] * va)
+    return _bosluk_koy(L, t, k, e, m, f"{a}{tip}{b}", tip == "+")
+
+
+def _bosluk_koy(L, t, k, e, m, yazi, kenarda):
+    from . import leica_kural as K, mimar as M
+    tez = Polygon(L.tezgahlar[k].exterior)
+    ic = (m[0] - e.d[1] * 50 if kenarda else m[0], m[1] + e.d[0] * 50 if kenarda else m[1])
+    kesit = _kol(tez, ic, e.d)
+    if kesit is None:
+        return f"{t['tur'].capitalize()}: {yazi} tezgahın dışında kalıyor"
+    c0, c1 = kesit.coords[0], kesit.coords[-1]
+    on_kenar = [M.LineString([x, y]) for x, y, tur in L.kenarlar[k] if tur == "alin"]
+    uz = lambda c: min((l.distance(Point(c)) for l in on_kenar), default=0)
+    on, arka = (c0, c1) if uz(c0) <= uz(c1) else (c1, c0)
+    der = math.dist(on, arka); u = ((arka[0] - on[0]) / der, (arka[1] - on[1]) / der)
+    if not t["w"]:                                    # ölçüsü yazılmamış: kesim açılmaz, dolabın iki yanı kesik çizgiyle gösterilir
+        yan = [((on[0] + e.d[0] * s, on[1] + e.d[1] * s), (arka[0] + e.d[0] * s, arka[1] + e.d[1] * s)) for s in (-t["dolap"] / 2, t["dolap"] / 2)]
+        L.bekleyen.append((t["tur"], yan, ((on[0] + arka[0]) / 2, (on[1] + arka[1]) / 2))); return None
+    orta = (der - t["h"]) / 2
+    once = (orta if t["tur"] == "ocak" or t.get("montaj") == "ustten" else min(orta, EVIYE_ON)) + t["h"] / 2
+    g = K.yuvarlak_dikdortgen(on[0] + u[0] * once, on[1] + u[1] * once, t["w"], t["h"], min(t["r"], t["h"] / 2 - 1),
+                              math.degrees(math.atan2(e.d[1], e.d[0])))
+    if not L.tezgahlar[k].buffer(-40).contains(g):
+        return f"{t['tur'].capitalize()} {t['w']:.0f}×{t['h']:.0f} {yazi} yerine sığmıyor (kenara ya da başka boşluğa 40 mm'den yakın)"
+    return g, k
+
+
+def _panel_kes(u, max_boy, ekyeri, yasak=None):
+    """Duvar panelinin kesim yerleri. Mimar kuralı: duvar plakaya sığıyorsa tek parça (Lavin 1444, 1527);
+    sığmıyorsa ek, tezgahın ek yerine denk gelir (z-o 2874). Ek yeri yetmezse kalan eşit bölünür.
+    yasak: (merkez, yarı genişlik) — ek davlumbazdan geçmesin."""
+    if u <= max_boy:
+        return [0.0, u]
+    serbest = lambda c: yasak is None or abs(c - yasak[0]) >= yasak[1]
+    aday = sorted(c for c in ekyeri if 100 < c < u - 100 and serbest(c)) + [u]
+    kes = [0.0]
+    while kes[-1] < u:
+        x = kes[-1]; ileri = [c for c in aday if c > x + 1]
+        sigan = [c for c in ileri if c - x <= max_boy]
+        if sigan:
+            kes.append(sigan[-1]); continue
+        son = ileri[0]; n = math.ceil((son - x) / max_boy); c = x + (son - x) / n
+        if not serbest(c):
+            yer = [d for d in (yasak[0] - yasak[1], yasak[0] + yasak[1]) if x + 100 < d <= x + max_boy and son - d <= (n - 1) * max_boy]
+            c = min(yer, key=lambda d: abs(d - c)) if yer else c
+        kes.append(c)
+    return kes
+
+
+def _pencereler(L, duvarlar):
+    """Nottaki tam boy pencereleri duvarlara oturt: {duvar sırası: [(baş, son), ...]} (odadan bakışta mm)."""
+    out = {}
+    for w, a, tip, b in L.ayar.get("pencere") or ():
+        i, x0, x1 = _duvarda(L, duvarlar, "pencere", w, a, tip, b)
+        if any(x0 < q and p < x1 for p, q in out.get(i, [])):
+            raise ValueError(f"Notta 'pencere {a}{tip}{b}' başka bir pencereyle çakışıyor")
+        out.setdefault(i, []).append((x0, x1))
+    return out
+
+
+def _kesikler(L, duvarlar, pencere):
+    """Altında panel kalan pencereler ve priz delikleri: {duvar sırası: [(tür, yazı, kutu)]}; kutu duvarın odadan görünüşünde (mm)."""
+    from shapely.geometry import box
+    out = {}
+    for tur, w, h, a, tip, b, alt in L.ayar.get("kesik") or ():
+        i, x0, x1 = _duvarda(L, duvarlar, tur, w, a, tip, b); H = duvarlar[i]["h"]; yazi = f"{tur} {a}{tip}{b}"
+        if alt < 20:
+            raise ValueError(f"Notta '{yazi}' tezgahtan {alt:.0f} mm yukarıda; altında panel kalmıyorsa 'pencere {a}{tip}{b}' satırını tezgahtan ölçüsüz yazın" if tur == "pencere"
+                             else f"Notta '{yazi}' tezgaha çok yakın ({alt:.0f} mm)")
+        ust = alt + h if h else H
+        if tur == "pencere":                              # duvar ucunda ince dil bırakma
+            d = duvarlar[i]; sol, sag = 30.0, d["u"] - 30
+            if not w:                                     # iki nokta duvarın uç noktasıysa pencere duvar ucuna kadar
+                nok = dict(zip(L.numaralar, L.noktalar)); v = [_konum(d, nok[n]) for n in d["adlar"] if n in nok]
+                sol, sag = max(sol, min(v) + 1), min(sag, max(v) - 1)
+            x0, x1 = -200.0 if x0 < sol else x0, d["u"] + 200 if x1 > sag else x1
+        if alt > H - 20 or (tur == "priz" and ust > H - 20):
+            raise ValueError(f"Notta '{yazi}' {duvarlar[i]['ad']} duvarındaki panele sığmıyor (panel {H:.0f} mm yüksek, {tur} tezgahtan {alt:.0f} mm yukarıda başlıyor)")
+        k = box(x0, alt, x1, H + 1 if ust > H - 20 else ust)       # panelin üstüne varan pencere üstten açık kalır
+        if any(k.distance(g) < 20 for _, _, g in out.get(i, [])) or any(x0 < q and p < x1 for p, q in pencere.get(i, [])):
+            raise ValueError(f"Notta '{yazi}' başka bir pencere ya da priz ile çakışıyor")
+        out.setdefault(i, []).append((tur, yazi, k))
+    for tur, w, h, a, b, sol, ust in L.ayar.get("kesik_sol") or ():      # panelin sol ve üst kenarından ölçülenler
+        aday = [i for i, d in enumerate(duvarlar) if a in d["adlar"] and b in d["adlar"]]; yazi = f"{tur} {a}-{b} soldan {sol:.0f}"
+        if not aday or duvarlar[aday[0]]["yok"]:
+            raise ValueError(f"Notta '{yazi}' panel gelen bir duvara denk gelmiyor. Duvarlar: {', '.join(d['ad'] for d in duvarlar)}")
+        i = aday[0]
+        if h is None:                                     # n'li priz: kağıtta yuvarlak kasanın dışına ölçülmüş
+            n = w; w, h = PRIZ[0] + KASA_ARA * (n - 1), PRIZ[1]; sol, ust = sol + (KASA - PRIZ[0]) / 2, ust + (KASA - PRIZ[1]) / 2
+        hu = _panel_ustu(duvarlar[i], sol + w / 2)
+        k = box(sol if sol > 0 or tur != "kertik" else -1, hu - ust - h, sol + w, hu - ust + (50 if tur == "kertik" else 0))
+        if k.bounds[1] < 20 or sol + w > (sum(duvarlar[i].get("boylar") or ()) or duvarlar[i]["u"]):
+            raise ValueError(f"Notta '{yazi}' {duvarlar[i]['ad']} duvarındaki panele sığmıyor")
+        if any(k.distance(g) < 15 for _, _, g in out.get(i, [])) or any(sol < q and p < sol + w for p, q in pencere.get(i, [])):
+            raise ValueError(f"Notta '{yazi}' başka bir pencere, kertik ya da priz ile çakışıyor")
+        out.setdefault(i, []).append((tur, yazi, k))
+    return out
+
+
+PRIZ, KASA, KASA_ARA = (51.0, 63.0), 60.0, 71.0      # mimar ikili prizi 122x63 kesiyor (Lavin): 51 + 71; kasa Ø60
+
+
+def _panel_ustu(d, x):
+    """Panelin x'teki yüksekliği (odadan bakışta soldan)."""
+    l, r = d.get("uc") or (d["h"], d["h"]); u = sum(d.get("boylar") or ()) or d["u"]
+    return l + (r - l) * x / u
+
+
+def _duvarda(L, duvarlar, tur, w, a, tip, b):
+    """Notta 'yer' ile verilen genişliğin duvarı ve duvardaki aralığı: (duvar sırası, baş, son)."""
+    nok = dict(zip(L.numaralar, L.noktalar)); yazi = f"{tur} {a}{tip}{b}"
+    if tip == "+":
+        aday = [i for i, d in enumerate(duvarlar) if a in d["adlar"]]
+        i = max(aday, key=lambda i: duvarlar[i]["u"], default=None)
+    else:
+        uz = lambda i: max(_nokta_kenar(nok[n], duvarlar[i]["a"], duvarlar[i]["b"]) for n in (a, b))
+        i = min(range(len(duvarlar)), key=uz, default=None)
+        if i is not None and uz(i) > 400: i = None
+    if i is None:
+        raise ValueError(f"Notta '{yazi}' bir duvara denk gelmiyor. Duvarlar: {', '.join(d['ad'] for d in duvarlar)}")
+    d = duvarlar[i]
+    if d["yok"]:
+        raise ValueError(f"Notta '{yazi}' panel gelmeyecek denilen {d['ad']} duvarında")
+    pa = _konum(d, nok[a])
+    if tip == "+":
+        m = pa + float(b) if d["u"] - pa >= pa else pa - float(b)
+        x0, x1 = m - w / 2, m + w / 2
+    else:
+        x0, x1 = sorted((pa, _konum(d, nok[b])))
+        if w: x0, x1 = (x0 + x1 - w) / 2, (x0 + x1 + w) / 2
+    if x1 - x0 < (100 if tur == "pencere" else 30) or x0 < -30 or x1 > d["u"] + 30:
+        raise ValueError(f"Notta '{yazi}' {d['ad']} duvarına sığmıyor (duvar {d['u']:.0f} mm, {tur} {x0:.0f}–{x1:.0f})")
+    return i, max(x0, 0.0), min(x1, d["u"])
+
+
+def _konum(d, m):
+    """Noktanın duvar boyunca yeri; odadan bakınca soldan (mm)."""
+    a, b, u = d["a"], d["b"], d["u"]
+    return u - ((m[0] - a[0]) * (b[0] - a[0]) + (m[1] - a[1]) * (b[1] - a[1])) / u
+
+
+def _kenarda_ilerle(L, a, mm):
+    """a noktasından, üzerinde olduğu en uzun kenar boyunca (kenarın uzun tarafına) mm kadar ilerideki yer."""
+    from . import mimar as M
+    p0 = dict(zip(L.numaralar, L.noktalar))[a]; en = None
+    for ko in L.konturlar:
+        if ko is None: continue
+        ham = M.kose_noktalari(ko.kenarlar)
+        for i, e in enumerate(ko.kenarlar):
+            p, q = ham[i], ham[(i + 1) % len(ham)]
+            if a in e.adlar and not e.basamak and (en is None or math.dist(p, q) > en[0]):
+                en = (math.dist(p, q), e.d, 1 if math.dist(q, p0) >= math.dist(p, p0) else -1)
+    return en and (p0[0] + en[1][0] * en[2] * mm, p0[1] + en[1][1] * en[2] * mm)
+
+
+def paneller(L: LeicaOlcu, max_boy: float, ekler=()):
+    """Tezgah arası duvar panelleri: [(kontur, açıklama)]. Panelsiz duvar ve pencere nottan gelir;
+    'tezgahtan' ölçüsü yazılmayan pencere tam yükseklikte boş kalır, yazılanın altında panel kalır. Priz delikleri de nottandır."""
+    from shapely.geometry import box
+    from shapely.affinity import translate
+    ay = L.ayar or {}; out = []
+    if not ay.get("panel_mm"):
+        return out
+    dv = ay.get("davlumbaz"); nok = dict(zip(L.numaralar, L.noktalar))
+    duvarlar = _duvarlar(L); pencere = _pencereler(L, duvarlar); kesik = _kesikler(L, duvarlar, pencere); hedef = None
+    if dv:
+        if not duvarlar or dv[2] not in nok or dv[3] not in nok:
+            raise ValueError(f"Davlumbaz için {dv[2]}-{dv[3]} yakınında duvar kenarı bulunamadı")
+        dm = ((nok[dv[2]][0] + nok[dv[3]][0]) / 2, (nok[dv[2]][1] + nok[dv[3]][1]) / 2)
+        if ay.get("davlumbaz_kay"):                       # 'yer 1+308': noktadan kenar boyunca, ocaktaki gibi
+            dm = _kenarda_ilerle(L, dv[2], ay["davlumbaz_kay"])
+            if dm is None:
+                raise ValueError(f"Davlumbaz için {dv[2]} numaralı nokta bir tezgah kenarında değil")
+        hedef = min(range(len(duvarlar)), key=lambda i: _nokta_kenar(dm, duvarlar[i]["a"], duvarlar[i]["b"]))
+        if duvarlar[hedef]["yok"]:
+            raise ValueError(f"Davlumbaz, panel gelmeyecek denilen {duvarlar[hedef]['ad']} duvarında")
+    for i, d in enumerate(duvarlar):
+        if d["yok"]:
+            continue
+        h, kesikler = d["h"], list(kesik.get(i, []))
+        v = _konum(d, dm) if i == hedef else None
+        ekyeri = [_konum(d, c) for e in ekler for c in (e.coords[0], e.coords[-1]) if _nokta_kenar(c, d["a"], d["b"]) < 20]
+        ara, x = [], 0.0                                  # pencereler arasında kalan duvar kısımları
+        for p, q in sorted(pencere.get(i, [])) + [(d["u"], d["u"])]:
+            if p - x >= 30: ara.append((x, p))
+            x = q
+        parca = []
+        if d.get("boylar"):                               # boylar nottan: soldan sağa
+            if pencere.get(i):
+                raise ValueError(f"{d['ad']} duvarı için panel boyları yazılmış; pencere satırını kaldırın")
+            if max(d["boylar"]) > max_boy:
+                raise ValueError(f"{d['ad']} duvarındaki {max(d['boylar']):.0f} mm panel plakaya sığmıyor")
+            kes = _panel_kes(d["u"], max_boy, ekyeri, (v, dv[0] / 2 + 100) if v is not None else None)
+            x = kes[1] - d["boylar"][0] if len(kes) > 2 and abs(kes[1] - d["boylar"][0]) < 50 else 0.0   # ek tezgah ekinde kalsın
+            for w in d["boylar"]:
+                parca.append((x, x + w)); x += w
+            ara = []
+        for x0, x1 in ara:
+            yasak = (v - x0, dv[0] / 2 + 100) if v is not None else None
+            kes = [x0 + c for c in _panel_kes(x1 - x0, max_boy, [c - x0 for c in ekyeri], yasak)]
+            parca += list(zip(kes, kes[1:]))
+        kondu, acilan = False, set()
+        for j, (x0, x1) in enumerate(parca, 1):
+            p = Polygon([(0, 0), (x1 - x0, 0), (x1 - x0, _panel_ustu(d, x1)), (0, _panel_ustu(d, x0))]); ek = ""
+            if v is not None and x0 <= v - dv[0] / 2 and v + dv[0] / 2 <= x1:
+                p = p.union(box(v - x0 - dv[0] / 2, h - 1, v - x0 + dv[0] / 2, h + dv[1])); ek = " + davlumbaz"; kondu = True
+                if any(t == "pencere" and k.bounds[0] < v + dv[0] / 2 and v - dv[0] / 2 < k.bounds[2] for t, _, k in kesikler):
+                    raise ValueError(f"Davlumbaz ile pencere {d['ad']} duvarında çakışıyor; yerlerini kontrol edin")
+            for t, yazi, k in kesikler:
+                if k.bounds[0] >= x1 or k.bounds[2] <= x0: continue
+                if t == "priz" and not (k.bounds[0] >= x0 + 20 and k.bounds[2] <= x1 - 20):
+                    raise ValueError(f"Notta '{yazi}' panelin kenarına ya da ekine 20 mm'den yakın; yerini ya da panel boylarını değiştirin")
+                acilan.add(yazi); p = p.difference(translate(k, -x0, 0))
+                if p.geom_type != "Polygon":
+                    raise ValueError(f"Notta '{yazi}' paneli ikiye bölüyor; yerini kontrol edin")
+                ek += "" if f" + {t}" in ek else f" + {t}"
+            cila = [c for x, y, *c in ay.get("cila") or () if x in d["adlar"] and y in d["adlar"]]
+            if cila: ek += _cila_yazisi(cila[0])
+            out.append((p, f"Duvar {d['ad']} paneli{ek}" + (f" {j}/{len(parca)}" if len(parca) > 1 else "")))
+        for _, yazi, _ in kesikler:
+            if yazi not in acilan:
+                raise ValueError(f"Notta '{yazi}' {d['ad']} duvarında panel olmayan yere denk geliyor")
+        if kondu and ay.get("davlumbaz_ust"):             # davlumbazın arkasındaki üst parça (z-o 700×500, Marmaris 839×503)
+            out.append((box(0, 0, dv[0], ay["davlumbaz_ust"]), "Davlumbaz üstü parçası"))
+        if v is not None and not kondu:
+            raise ValueError("Davlumbaz çıkıntısı panele yerleştirilemedi (pencereyle çakışıyor ya da panele sığmıyor); yerini ve ölçüsünü kontrol edin")
+    return out
+
+
+def _cila_yazisi(c):
+    sol, sag, ust = c
+    return "; cila: " + ", ".join((["sol kenar"] if sol else []) + (["sağ kenar"] if sag else []) + ([f"üst kenar soldan {ust:.0f} mm"] if ust else []))
+
+
+def _nokta_kenar(m, a, b):
+    from shapely.geometry import LineString
+    return LineString([a, b]).distance(Point(m))
 
 
 def tasarla(L: LeicaOlcu, W: float, H: float):
@@ -225,13 +937,32 @@ def tasarla(L: LeicaOlcu, W: float, H: float):
     from shapely.geometry import LineString
     from shapely import affinity
     parcalar, toplam, segler = [], 0.0, []
-    for t0 in L.tezgahlar:
+    L.parca_teta = []                     # her parçanın kendi ekseni (sıkı kutu için)
+    for k, t0 in enumerate(L.tezgahlar):
+        ko = L.konturlar[k] if k < len(L.konturlar) else None
+        if ko is not None and getattr(L, "paylar", None) and L.paylar[k]:
+            from . import mimar as M
+            from .leica_kural import baskin_aci
+            delik = [Polygon(r) for r in t0.interiors]
+            ps, ek = M.koseden_bol(ko, L.paylar[k], Polygon(t0.exterior))
+            for p in ps:
+                qs, es = M.uzunu_bol(p, delik, W, H, baskin_aci(L.ham[k][0]), (L.ayar or {}).get("uzun_parca"))
+                for q in qs:
+                    for d in delik:
+                        q = q.difference(d)
+                    parcalar.append(q); L.parca_teta.append(baskin_aci(L.ham[k][0]))
+                ek += es
+            for e in ek:                       # ek çizgisi boşluğun üstünden geçmemeli
+                if any(e.distance(d) < 40 for d in delik):
+                    L.bulgular.append(("kritik", "Ek yeri eviye/ocak boşluğuna 40 mm'den yakın; boşluğun yerini kontrol edin"))
+            toplam += sum(e.length for e in ek); segler += ek
+            continue
         # tezgahın kendi ekseninde böl (kenarlar tam yatay/dikey olsun), sonra geri döndür
         teta = L.teta                     # diklik kuralının kullandığı eksen: kenarlar bu çerçevede tam yatay/dikey
         t = affinity.rotate(t0, -teta, origin=(0, 0))
         geri = lambda g: affinity.rotate(g, teta, origin=(0, 0))
         ps, ek, cz = bol(t, W, H, duz_tercih=True)
-        parcalar += [geri(p) for p in ps]; toplam += ek
+        parcalar += [geri(p) for p in ps]; toplam += ek; L.parca_teta += [teta] * len(ps)
         x0, y0, x1, y1 = t.bounds
         for eks, v, _ in cz:
             ln = LineString([(v, y0 - 10), (v, y1 + 10)] if eks == "x" else [(x0 - 10, v), (x1 + 10, v)])

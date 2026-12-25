@@ -6,6 +6,8 @@ from urllib.parse import urlparse, unquote
 
 KOK = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, KOK)
+from shapely.geometry import Point
+from mermer.final import _tasi
 from mermer.orkestra import Orkestra
 from mermer.ajanlar import Baglam, CncAjani
 from mermer.nesting import Slab, placed_geom
@@ -61,6 +63,14 @@ def plaka_svg(l, is_dizin):
         b = out.bounds; cx, cy = (b[0] + b[2]) / 2, s.h - (b[1] + b[3]) / 2
         fs = max(14, min(70, min(b[2] - b[0], b[3] - b[1]) * 0.6, (b[2] - b[0]) / max(4, len(pl.part.id)) * 1.4))
         rot = f' transform="rotate(-90 {cx:.0f} {cy:.0f})"' if (b[3] - b[1]) > (b[2] - b[0]) * 2 else ""
+        for _, g in pl.part.bekleyen:                           # ölçüsü bekleyen eviye/ocak yeri
+            o.append(f'<path d="{_path(_tasi(g, pl, 0))}" fill="none" stroke="#c0392b" stroke-width="6" stroke-dasharray="30 20"/>')
+        for a in pl.part.alin:                                  # alınlı kenar: mimarın kırmızı yarım dairesi
+            g = _tasi(a, pl, 0); (ax, ay), (bx, by) = g.coords[0], g.coords[-1]; r = min(45.5, g.length / 2)
+            m = ((ax + bx) / 2, (ay + by) / 2); n = (-(by - ay) / g.length, (bx - ax) / g.length)
+            if not out.contains(Point(m[0] + n[0] * 3, m[1] + n[1] * 3)): n = (-n[0], -n[1])
+            e = (n[1] * r, -n[0] * r)
+            o.append(f'<path d="M{m[0] + e[0]:.1f} {m[1] + e[1]:.1f}A{r:.1f} {r:.1f} 0 0 1 {m[0] - e[0]:.1f} {m[1] - e[1]:.1f}" class="alinyay"/>')
         et.append(f'<text x="{cx:.0f}" y="{cy:.0f}" font-size="{fs:.0f}"{rot}>{pl.part.id}</text>')
     o.append("</g>" + "".join(et) + "</svg>")
     return "".join(o)
@@ -124,16 +134,49 @@ def sonuc_json():
         "uc_boyut": _3d_data(b.parts),
         "plan": plan_svg(b) if b.leica is not None and b.parts else None,
         "leica": b.leica is not None,
+        "sorular": b.leica.sorular if b.leica is not None else [],
         "dosyalar": [os.path.relpath(f, VERI) for f in b.dosyalar],
     }
 
 
+def sablon_hazirla(veri):
+    """Seçilen lazer çizimine göre not kalıbı ve numaralı önizleme (iş başlatmaz)."""
+    import tempfile
+    from mermer import leica
+    with tempfile.TemporaryDirectory() as d:
+        yol = os.path.join(d, "olcu.dxf")
+        with open(yol, "wb") as f:
+            f.write(base64.b64decode(veri["dxf_b64"]))
+        if not leica.ham_leica_mi(yol):
+            raise ValueError("Bu dosya ham lazer ölçümü değil: Leica 3D Disto'nun 2D DXF dosyasını seçin")
+        L = leica.oku(yol, "")
+    return {"sablon": leica.sablon(L), "svg": olcu_svg(L)}
+
+
+def olcu_svg(L):
+    import html
+    xs, ys = [p[0] for p in L.noktalar], [p[1] for p in L.noktalar]
+    x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys); en = max(x1 - x0, y1 - y0); pad, fs = en * 0.06, en * 0.022
+    o = [f'<svg viewBox="{x0 - pad:.0f} {-y1 - pad:.0f} {x1 - x0 + 2 * pad:.0f} {y1 - y0 + 2 * pad:.0f}" class="slab olcu">']
+    for P in L.cizgiler:
+        o.append(f'<polyline points="{" ".join(f"{x:.0f},{-y:.0f}" for x, y in P)}" fill="none" stroke="var(--acc)" stroke-width="{en * 0.0025:.1f}"/>')
+    dolu = []
+    for (x, y), n in zip(L.noktalar, L.numaralar):
+        aday = [(x + fs * a, -y + fs * b) for a, b in ((.9, -.7), (-.9, -.7), (.9, .9), (-.9, .9), (0, -1.5), (0, 1.7), (1.9, 0), (-1.9, 0))]
+        t = max(aday, key=lambda q: min([((q[0] - r[0]) ** 2 + (q[1] - r[1]) ** 2) ** .5 for r in dolu] + [fs * 1.6]))
+        dolu += [t]
+        o.append(f'<circle cx="{x:.0f}" cy="{-y:.0f}" r="{en * 0.004:.1f}" fill="var(--bad)"/><text x="{t[0]:.0f}" y="{t[1]:.0f}" font-size="{fs:.0f}">{html.escape(str(n))}</text>')
+    return "".join(o) + "</svg>"
+
+
 def is_baslat(veri, onayli=False):
+    if not veri.get("dxf_b64"):
+        raise ValueError("Önce 2D lazer çizimini (DXF) seçin")
     Durum.son_girdi = veri
     is_id = time.strftime("IS-%Y%m%d-%H%M%S")
     dizin = os.path.join(VERI, "isler", is_id)
     os.makedirs(dizin, exist_ok=True)
-    b = Baglam(girdi_metin=veri.get("metin", ""), cikti_dizin=dizin, stok=stok_nesneleri(), onayli=onayli)
+    b = Baglam(girdi_metin=veri.get("metin", ""), cikti_dizin=dizin, sade=True, onayli=onayli)
     if veri.get("spec"):
         b.spec = veri["spec"]
     if veri.get("dxf_b64"):
@@ -142,8 +185,6 @@ def is_baslat(veri, onayli=False):
         yol = os.path.join(dizin, ad if ad.lower().endswith(".dxf") else ad + ".dxf")
         open(yol, "wb").write(base64.b64decode(veri["dxf_b64"]))
         b.girdi_dxf = yol
-    if not b.stok:
-        raise ValueError("Plaka stoğu boş: önce plaka ekleyin")
     Durum.ork, Durum.baglam, Durum.is_id = Orkestra(), b, is_id
     ayar = oku(AYAR_DOSYA, {})
     sicak = ayar.get("sicak_klasor") if veri.get("otomatik_gonder") else None
@@ -245,6 +286,8 @@ class H(BaseHTTPRequestHandler):
                 if Durum.ork and Durum.ork.durum == "calisiyor":
                     return self._json({"hata": "Bir iş zaten çalışıyor"}, 409)
                 return self._json({"is": is_baslat(v)})
+            if p == "/api/sablon":
+                return self._json(sablon_hazirla(v))
             if p == "/api/stok/ekle":
                 return self._json(plaka_ekle(v))
             if p == "/api/stok/sil":
@@ -253,7 +296,7 @@ class H(BaseHTTPRequestHandler):
                 a = oku(AYAR_DOSYA, {}); a.update(v); yaz(AYAR_DOSYA, a); return self._json(a)
             if p == "/api/gonder":
                 b = Durum.baglam
-                if not b or Durum.ork.durum != "hazir":
+                if not b or b.sade or Durum.ork.durum != "hazir":
                     return self._json({"hata": "Gönderilecek onaylı iş yok"}, 400)
                 k = oku(AYAR_DOSYA, {}).get("sicak_klasor", os.path.join(VERI, "cnc_kuyruk"))
                 hedef = CncAjani.kuyruga_gonder(b, k, Durum.is_id)

@@ -1,69 +1,117 @@
-"""Tezgah plan çizimi (mimarın çizimi yerine): kontur, ek yerleri, parça kodları, kenar ölçüleri,
-Disto nokta numaraları. DXF her zaman yazılır; ODA File Converter kuruluysa aynı çizim DWG olarak da yazılır."""
+"""Ölçülü çalışma çizimi (DXF): mimarın AutoCAD düzeni ve katman adlarıyla.
+
+Mimarın altı dosyasında da katmanlar aynı: 0 kontur ve yazı, 45 alınlı kenar (kırmızı), APC cilalı kenar, BOUNDARY,
+DIMENS ölçü, HIDDEN kesik çizgi, LEICA_3DDISTO_* ham ölçüm. Çizim ham lazer noktalarının üstüne, aynı koordinatta yapılır.
+ODA File Converter kuruluysa aynı çizim DWG olarak da yazılır."""
 from __future__ import annotations
-import math, os
+import datetime, math, os
 import ezdxf
-from shapely.geometry import Polygon
 from ezdxf.enums import TextEntityAlignment
+from shapely.geometry import LineString, Point, Polygon
 
 ODA_MAC = "/Applications/ODAFileConverter.app/Contents/MacOS/ODAFileConverter"
+KATMANLAR = (("45", 1, "CONTINUOUS"), ("APC", 142, "CONTINUOUS"), ("BOUNDARY", 80, "CONTINUOUS"), ("DIMENS", 36, "CONTINUOUS"),
+             ("HIDDEN", 7, "HIDDEN"), ("LEICA_3DDISTO_2D", 251, "CONTINUOUS"), ("LEICA_3DDISTO_ID", 1, "CONTINUOUS"),
+             ("LEICA_3DDISTO_POINT_ENTITY", 6, "CONTINUOUS"))
+MUSLUK_R, MUSLUK_ARA = 17.5, 54.0     # alttan eviyede musluk deliği: Ø35, ortası eviyenin 54 mm arkasında (Lavin, Marmaris, İntema)
 
 
-def plan_ciz(kontur, parcalar, ek_cizgileri, noktalar, numaralar, yol_dxf, baslik="", kenarlar=None, ayar=None):
-    doc = ezdxf.new("R2010", setup=True)
-    doc.header["$INSUNITS"] = 4
-    for ad, renk in (("45", 1), ("CITA", 5), ("BOSLUK", 4), ("KONTUR", 7), ("PARCA", 8), ("EK_YERI", 6), ("OLCU", 3), ("NOKTA", 5), ("ETIKET", 2)):
-        doc.layers.add(ad, color=renk)
-    msp = doc.modelspace()
-    tezgahlar = list(getattr(kontur, "geoms", [kontur]))
-    for t in tezgahlar:
-        msp.add_lwpolyline(list(t.exterior.coords), close=True, dxfattribs={"layer": "KONTUR", "lineweight": 50})
-        for r in t.interiors:
-            msp.add_lwpolyline(list(r.coords), close=True, dxfattribs={"layer": "BOSLUK", "lineweight": 50})
-            g = Polygon(r); c = g.centroid; w, h = _olcu(g)
-            msp.add_text(f"BOŞLUK {w:.0f}x{h:.0f}", height=40, dxfattribs={"layer": "BOSLUK"}).set_placement(
-                (c.x, c.y), align=TextEntityAlignment.MIDDLE_CENTER)
-    # mimarın gösterimi: alınlı (45° gönye) kenar kırmızı "45" katmanında, duvar kenarında arka çıta
+def _olcu_ciz(msp, a, b, uzak):
+    if math.dist(a, b) < 20:
+        return
+    msp.add_aligned_dim(p1=a, p2=b, distance=uzak, dimstyle="EZDXF", dxfattribs={"layer": "DIMENS"},
+                        override={"dimtxt": 40, "dimasz": 25, "dimdec": 0, "dimlfac": 1.0, "dimexe": 15, "dimexo": 10, "dimclrd": 256, "dimclre": 256, "dimclrt": 256}).render()
+
+
+def plan_ciz(kontur, parcalar, ek_cizgileri, noktalar, numaralar, yol_dxf, baslik="", kenarlar=None, ayar=None, cizgiler=None, bekleyen=()):
     ayar = ayar or {}
-    for tt in kenarlar or []:
-        for a, b, tur in tt:
-            if tur == "alin":
-                msp.add_line(a, b, dxfattribs={"layer": "45", "lineweight": 70})
-            elif math.dist(a, b) >= 200 and ayar.get("cita_mm"):
-                msp.add_line(a, b, dxfattribs={"layer": "CITA", "lineweight": 35})
-    if kenarlar:
-        x0, y0, x1, y1 = kontur.bounds
-        for j, yazi in enumerate((f"KIRMIZI: ALIN {ayar.get('alin_mm', 40) / 10:g} CM (45° GÖNYE), ÖN TAŞMA {ayar.get('on_tasma', 10):g} MM",
-                                  f"MAVİ: ARKA ÇITA {ayar.get('cita_mm', 40) / 10:g} CM, DUVARDAN MONTAJ PAYI 2-5 MM")):
-            msp.add_text(yazi, height=45, dxfattribs={"layer": "ETIKET"}).set_placement((x0, y0 - 350 - j * 90))
-    for i, p in enumerate(parcalar):
-        msp.add_lwpolyline(list(p["poly"].exterior.coords), close=True, dxfattribs={"layer": "PARCA"})
-        c = p["poly"].representative_point()
-        b = p["poly"].bounds
-        msp.add_text(f'{p["id"]}  {p["w"]:.0f}x{p["h"]:.0f}', height=55, dxfattribs={"layer": "ETIKET"}).set_placement(
-            (c.x, c.y), align=TextEntityAlignment.MIDDLE_CENTER)
-    for g in ek_cizgileri:
-        (x0, y0), (x1, y1) = list(g.coords)[0], list(g.coords)[-1]
-        dik = abs(x1 - x0) < abs(y1 - y0)
-        msp.add_line((x0, y0), (x1, y1), dxfattribs={"layer": "EK_YERI", "lineweight": 70})
-        msp.add_text(f"EK {g.length:.0f}", height=40, rotation=90 if dik else 0,
-                     dxfattribs={"layer": "EK_YERI"}).set_placement(((x0 + x1) / 2 + 30, (y0 + y1) / 2 + 30))
-    # kenar ölçüleri (dış tarafa)
-    for a, b in ((a, b) for t in tezgahlar for pts in [list(t.exterior.coords)[:-1]] for a, b in zip(pts, pts[1:] + pts[:1])):
-        L = math.dist(a, b)
-        if L < 150:
-            continue
-        dim = msp.add_aligned_dim(p1=a, p2=b, distance=120, dimstyle="EZDXF", dxfattribs={"layer": "OLCU"},
-                                  override={"dimtxt": 45, "dimasz": 30, "dimdec": 0, "dimlfac": 1.0, "dimexe": 20, "dimexo": 10})
-        dim.render()
+    doc = ezdxf.new("R2010", setup=True); doc.header["$INSUNITS"] = 4; doc.header["$LTSCALE"] = 40
+    if "HIDDEN" not in doc.linetypes:
+        doc.linetypes.add("HIDDEN", [9.525, 6.35, -3.175])
+    for ad, renk, tip in KATMANLAR:
+        doc.layers.add(ad, color=renk, linetype=tip)
+    msp = doc.modelspace(); yaz = lambda t, h, p, kat="0", **k: msp.add_text(t, height=h, dxfattribs={"layer": kat}, **k).set_placement(p)
+    # ham lazer ölçümü
+    for a, b in cizgiler or zip(noktalar, noktalar[1:]):
+        msp.add_line(a, b, dxfattribs={"layer": "LEICA_3DDISTO_2D"})
     for (x, y), n in zip(noktalar, numaralar):
-        msp.add_circle((x, y), 12, dxfattribs={"layer": "NOKTA"})
-        msp.add_text(n, height=35, dxfattribs={"layer": "NOKTA"}).set_placement((x + 20, y + 20))
-    if baslik:
-        x0, y0, x1, y1 = kontur.bounds
-        msp.add_text(baslik, height=90, dxfattribs={"layer": "ETIKET"}).set_placement((x0, y1 + 400))
+        msp.add_point((x, y), dxfattribs={"layer": "LEICA_3DDISTO_POINT_ENTITY"})
+        for i in (-1, 1):
+            msp.add_line((x - 18, y - 18 * i), (x + 18, y + 18 * i), dxfattribs={"layer": "LEICA_3DDISTO_POINT_ENTITY"})
+        yaz(n, 35, (x + 22, y + 12), "LEICA_3DDISTO_ID")
+    # tezgah konturu: alınlı kenar 45 katmanında, duvar kenarı 0'da; her kenarın ölçüsü dışında
+    tezgahlar = list(getattr(kontur, "geoms", [kontur]))
+    alin = [LineString([a, b]) for tt in kenarlar or [] for a, b, tur in tt if tur == "alin"]
+    for t in tezgahlar:
+        pts = list(t.exterior.coords)[:-1]; ccw = t.exterior.is_ccw
+        for a, b in zip(pts, pts[1:] + pts[:1]):
+            m = Point((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+            msp.add_line(a, b, dxfattribs={"layer": "45" if any(l.distance(m) < 1 for l in alin) else "0"})
+            _olcu_ciz(msp, a, b, -110 if ccw else 110)
+        for r in t.interiors:
+            g = Polygon(r); msp.add_lwpolyline(list(r.coords)[:-1], close=True, dxfattribs={"layer": "0"})
+            _bosluk_olcusu(msp, t, g, alin)
+            c = g.centroid; w, h = _olcu(g)
+            if ayar.get("eviye_montaj") and any(b["tur"] != "ocak" and abs(b["w"] - w) < 3 and abs(b["h"] - h) < 3 for b in ayar.get("bosluklar", [])):
+                yaz(ayar["eviye_montaj"].upper().replace("USTTEN", "ÜSTTEN"), 40, (c.x - 100, c.y - 90))
+                if ayar["eviye_montaj"] == "alttan":
+                    _musluk(msp, t, g, alin)
+    for tur, yan, orta in bekleyen or ():             # ölçüsü beklenen eviye/ocak: dolabın yanları kesik çizgi
+        for a, b in yan:
+            msp.add_line(a, b, dxfattribs={"layer": "HIDDEN"})
+        msp.add_line(*[((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) for a, b in yan], dxfattribs={"layer": "HIDDEN"})
+        _olcu_ciz(msp, yan[0][0], yan[1][0], 60)
+        yaz(f"{tur.upper().replace('EVIYE', 'EVİYE')} KESİMİ BEKLİYOR", 35, (orta[0] - 280, orta[1] + 25), "45")
+    for p in parcalar:
+        c = p["poly"].representative_point()
+        yaz(f'{p["id"]}', 60, (c.x, c.y))
+    for g in ek_cizgileri:                            # ek yeri, parçaların birleştiği çizgi
+        a, b = g.coords[0], g.coords[-1]
+        msp.add_line(a, b, dxfattribs={"layer": "45"}); _olcu_ciz(msp, a, b, 60)
+    # başlık kutusu ve açıklama
+    x0, y0, x1, y1 = kontur.bounds; y = y0 - 420
+    for i, s in enumerate((baslik, f"Taş adı: {ayar.get('tas', '')}", f"Tarih: {datetime.date.today():%d.%m.%Y}",
+                           f"ALIN {(ayar.get('kalinlik_mm') or ayar.get('serit_mm') or ayar.get('alin_mm', 40)) / 10:g} CM   ÖN TAŞMA {ayar.get('on_tasma', 0):g} MM",
+                           f"TEZGAH ARASI {ayar['panel_mm'] / 10:g} CM" if ayar.get("panel_mm") else f"ARKA ÇITA {ayar['cita_mm'] / 10:g} CM" if ayar.get("cita_mm") else "ARKA YOK")):
+        msp.add_lwpolyline([(x0, y - i * 80), (x0 + 1800, y - i * 80), (x0 + 1800, y - (i + 1) * 80), (x0, y - (i + 1) * 80)], close=True, dxfattribs={"layer": "0"})
+        yaz(s, 45, (x0 + 20, y - i * 80 - 62), "45" if i == 3 else "0")
     doc.saveas(yol_dxf)
     return doc
+
+
+def _kesit(t, g, alin):
+    """Boşluğun ortasından, en yakın ön kenara dik kesit: (ön kenar noktası, boşluk ön, boşluk arka, arka kenar noktası, birim yön)."""
+    c = g.centroid
+    if not alin:
+        return None
+    k = list(g.minimum_rotated_rectangle.exterior.coords); a, b = max(zip(k, k[1:]), key=lambda s: math.dist(*s))
+    ek = ((b[0] - a[0]) / math.dist(a, b), (b[1] - a[1]) / math.dist(a, b)); en = None
+    for u in (ek, (-ek[1], ek[0])):
+        kes = LineString([(c.x - u[0] * 3000, c.y - u[1] * 3000), (c.x + u[0] * 3000, c.y + u[1] * 3000)])
+        dis = min((s for s in getattr(kes.intersection(Polygon(t.exterior)), "geoms", [kes.intersection(Polygon(t.exterior))])), key=lambda s: s.distance(c))
+        for on, arka in ((dis.coords[0], dis.coords[-1]), (dis.coords[-1], dis.coords[0])):
+            if min(l.distance(Point(on)) for l in alin) < 1 and (en is None or math.dist(on, arka) < math.dist(en[0], en[3])):
+                i = kes.intersection(g); p = sorted((i.coords[0], i.coords[-1]), key=lambda q: math.dist(q, on)); d = math.dist(on, arka)
+                en = (on, p[0], p[1], arka, ((arka[0] - on[0]) / d, (arka[1] - on[1]) / d))
+    return en
+
+
+def _bosluk_olcusu(msp, t, g, alin):
+    k = _kesit(t, g, alin)
+    if k:
+        on, a, b, arka, u = k; w, h = _olcu(g); d = math.dist(a, b); en = h if abs(d - w) < abs(d - h) else w
+        for p, q in ((on, a), (a, b), (b, arka)):
+            _olcu_ciz(msp, p, q, 1)
+        c = g.centroid; s = (-u[1], u[0]); y = (c.x + u[0] * d * 0.25, c.y + u[1] * d * 0.25)
+        _olcu_ciz(msp, (y[0] - s[0] * en / 2, y[1] - s[1] * en / 2), (y[0] + s[0] * en / 2, y[1] + s[1] * en / 2), 1)
+
+
+def _musluk(msp, t, g, alin):
+    k = _kesit(t, g, alin)
+    if k:
+        _, _, b, arka, u = k; m = (b[0] + u[0] * MUSLUK_ARA, b[1] + u[1] * MUSLUK_ARA)
+        if math.dist(b, arka) > MUSLUK_ARA + MUSLUK_R + 10:
+            msp.add_circle(m, MUSLUK_R, dxfattribs={"layer": "0"})
 
 
 def _olcu(g):

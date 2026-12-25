@@ -39,7 +39,7 @@ def test_esma_mimarla_ayni():
     olc = sorted(tuple(p["olcu"]) for p in r["bizim_parcalar"])
     assert len(olc) == 2
     for (a, b), (ma, mb) in zip(olc, [(1200, 616), (3174, 616)]):
-        assert abs(a - ma) <= 10 and abs(b - mb) <= 5, olc
+        assert abs(a - ma) <= 15 and abs(b - mb) <= 5, olc   # ek, ön taşma payı (10 mm) kadar kayabilir
 
 
 def test_not_ayarlari():

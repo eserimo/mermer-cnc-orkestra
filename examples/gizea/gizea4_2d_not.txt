@@ -1,0 +1,29 @@
+İş adı: Gizea Çeşme 4
+işaret noktaları: 12, 13, 14
+# arka duvarın sol başı eğik; kağıttaki 254,1 bu çizgiye kadar
+duvar çizgisi 13-14
+duvar payı 5 mm
+ön taşma 10
+açık uç: 9-11, 7-8
+# yarımada dış kenarı dolaptan 23,5 cm taşıyor; yeşil olduğu için 5 mm içeri: 230. Ucu ayak için 3,9 cm taşıyor
+taşma 9-11: 230
+taşma 7-8: 39
+alın şeridi 38 mm
+# kağıtta dış kenardan 135,9 = dolap çizgisinden 135,9 - 23,5 = 112,4 cm
+eviye kenar 2-3 soldan 1124 dolap 630
+ocak 560x490 r5 kenar 25-1 sağdan 198 dolap 565
+arka çıta yok
+tezgah arası 62,9 cm
+kalınlık düş 3,8 cm
+panel yok: 23-24
+panel 15-19: 2530
+panel yüksekliği 15-19: 62,9-62,8 cm
+kertik 22x12 duvar 15-19 soldan 212
+cila duvar 15-19 sol üst 212
+panel 20-22: 1365
+panel yüksekliği 20-22: 62,6-62,9 cm
+priz 2'li duvar 15-19 soldan 270 üstten 340
+priz 3'lü duvar 15-19 soldan 2018 üstten 340
+# ayaklar: 87 + 3,9 cm yüksek; uçtaki 23 + 52 + 1 = 76 cm
+ayak 7-8: 760x909
+ayak 9-11: 595x909
