@@ -82,9 +82,10 @@ class Orkestra:
                 return b
             if b.onayli:
                 self._yayinla("Orkestra", "Ölçü bulguları insan tarafından görüldü ve onaylandı; devam ediliyor")
-            if self._kritik(self.hata.calis(b, "olcu")) and not b.onayli:
+            engel = b.leica.engel if b.leica else []      # notta anlaşılmayan söz: yanlış yerden kesmemek için onay da geçirmez
+            if self._kritik(self.hata.calis(b, "olcu")) and (not b.onayli or engel):
                 self.durum = "onay_bekliyor"
-                self._yayinla("Orkestra", "Ölçüde kritik sorun var: insan onayı / düzeltme bekleniyor", durum=self.durum)
+                self._yayinla("Orkestra", "Notta anlaşılmayan söz var; düzeltilmeden final çizim hazırlanmaz" if engel else "Ölçüde kritik sorun var: insan onayı / düzeltme bekleniyor", durum=self.durum)
                 return b
             for deneme in range(MAX_DUZELTME + 1):
                 self.tasarim.calis(b)

@@ -22,7 +22,7 @@ function bsOnKenar(m) {
 }
 const bsIz = (e, p) => { const {d} = bsYon(e); return (p[0] - e.sol[0]) * d[0] + (p[1] - e.sol[1]) * d[1] };
 
-// ── kesimin çizimdeki yeri (motorla aynı kural: ocak ve üstten eviye ortada, öbürü önden en çok 105 mm) ──
+// ── kesimin çizimdeki yeri (motorla aynı kural: 'önden' yazılmışsa o; yoksa ocak ve üstten eviye ortada, öbürü önden en çok 105 mm) ──
 function bsKutu(tur, e, x, v, yon) {
   const ek = bsYon(e), {d, n} = yon || ek, [w, h] = v.w > 0 && v.h > 0 ? [v.w, v.h] : BS_TASLAK[tur], p = [e.sol[0] + ek.d[0] * x, e.sol[1] + ek.d[1] * x], ic = [p[0] + ek.n[0] * 50, p[1] + ek.n[1] * 50];
   const tas = IS.d.kontur.find(k => isIcinde(ic, k)); if (!tas) return null;
@@ -37,9 +37,9 @@ function bsKutu(tur, e, x, v, yon) {
     const c = [ic[0] + n[0] * on, ic[1] + n[1] * on], o = bsOnler().find(k => k !== e && isUzak(c, k.a, k.b) < 2 && bsYon(k).d[0] * d[0] + bsYon(k).d[1] * d[1] > Math.cos(Math.PI / 18));
     if (o && isUzak(c, e.a, e.b) >= 2) return bsKutu(tur, e, x, v, bsYon(o))
   }
-  const orta = (arka - on - h) / 2, bas = on + (tur === "ocak" || v.montaj === "ustten" ? orta : Math.min(orta, 105));
+  const orta = (arka - on - h) / 2, onden = v.onden ?? (tur === "ocak" || v.montaj === "ustten" ? orta : Math.min(orta, 105)), bas = on + onden;
   const yol = [[-w / 2, bas], [w / 2, bas], [w / 2, bas + h], [-w / 2, bas + h]].map(([a, b]) => [ic[0] + d[0] * a + n[0] * b, ic[1] + d[1] * a + n[1] * b]);
-  return {yol, tas}
+  return {yol, tas, onden, on: [ic[0] + n[0] * on, ic[1] + n[1] * on]}
 }
 function bsSigar(k, yazi) {                                   // kenara ve öbür kesimlere 40 mm'den yakın olamaz
   if (!k) return false;
@@ -60,7 +60,7 @@ function bsUyar(m) { const ip = $("isipucu"); ip.textContent = m; ip.classList.a
 // ── yerleştirme ──
 function bsKoy(tur) {
   IS.sec = IS.form = null; IS.hata = ""; IS.taslak = {};
-  IS.koy = {tur, adim: bsOnler().length ? "yer" : "on", secim: new Set(), yer: null}; isCiz()
+  IS.koy = {tur, adim: tur && bsOnler().length ? "yer" : "on", secim: new Set(tur ? [] : bsOnler().map(e => e.ad)), yer: null}; isCiz(); $("iscizim").scrollIntoView({block: "nearest"})      // dar ekranda çizim yukarıda kalmış olabilir
 }
 function bsBirak() { IS.koy = null; isCiz() }
 async function bsTikla(p, k) {
@@ -74,22 +74,22 @@ async function bsTikla(p, k) {
   if (!yer) return bsUyar("Tezgahın üstünde bir yere tıklayın");
   if (!bsSigar(bsKutu(y.tur, yer.e, yer.x, {}))) return bsUyar("Buraya sığmıyor: kenara ya da başka bir kesime çok yakın");
   IS.koy = null; IS.hata = "";
-  IS.form = {basit: true, tur: y.tur, kenar: yer.e.ad, yazi: null, eski: null, v: {w: null, h: null, r: null, montaj: null, x: yer.x}, tasindi: true};
+  IS.form = {basit: true, tur: y.tur, kenar: yer.e.ad, yazi: null, eski: null, v: {w: null, h: null, r: null, montaj: null, onden: null, x: yer.x}, tasindi: true};
   isCiz(); return bsKaydet()
 }
 async function bsDevam() {
   const y = IS.koy; if (!y.secim.size) return;
-  if (await isGonder({is: "uclar", secim: Object.fromEntries([...y.secim].map(a => [a, true]))}) && IS.koy === y) { y.adim = "yer"; isCiz() }
+  if (await isGonder({is: "uclar", secim: Object.fromEntries(IS.d.kenarlar.filter(e => e.sec && !e.basamak && (e.on || e.uc || y.secim.has(e.ad))).map(e => [e.ad, y.secim.has(e.ad)]))}) && IS.koy === y) { if (y.tur) y.adim = "yer"; else IS.koy = null; isCiz() }
 }
 
 // ── var olanı aç, taşı, kaydet ──
 function bsFormu(yazi) {
   const o = IS.d.ogeler.find(x => x.yazi === yazi && bsMi(x.tur)); if (!o) return null;
-  const c = [...IS.d.kesimler, ...IS.d.bekleyen].find(k => k.yazi === yazi), m = c && bsOrta(c.yol); let e = o.kenar && isKenar(o.kenar), x = null;
-  if (!e && m) e = bsOnKenar(m);
-  if (e && o.kenar && o.bas != null) { const L = bsBoy(e), t = o.bas + (o.dolap || 0) / 2; x = (o.yan === "soldan" ? t : L - t) + (o.kay || 0) }
+  const c = [...IS.d.kesimler, ...IS.d.bekleyen].find(k => k.yazi === yazi), m = c && bsOrta(c.yol); let e = o.kenar && isKenar(o.kenar), x = null; const duvar = !!e && !e.on;
+  if ((!e || duvar) && m) e = c.on_kenar && isKenar(c.on_kenar) || bsOnKenar(m);      // ön kenarı motor söyler: yarımadada iki yan da açıktır, tahmin edilmez
+  if (e && o.kenar && !duvar && o.bas != null) { const L = bsBoy(e), t = o.bas + (o.dolap || 0) / 2; x = (o.yan === "soldan" ? t : L - t) + (o.kay || 0) }
   else if (e && m) x = bsIz(e, m);
-  return {basit: true, tur: o.tur, kenar: e ? e.ad : null, yazi, eski: o, montajsiz: !!o.w && !o.montaj, tasindi: false, v: {w: o.w || null, h: o.h || null, r: o.r ?? null, montaj: o.montaj || null, x: x == null ? null : Math.round(x)}}
+  return {basit: true, tur: o.tur, kenar: e ? e.ad : null, yazi, eski: o, montajsiz: !!o.w && !o.montaj, tasindi: duvar && x != null, v: {w: o.w || null, h: o.h || null, r: o.r ?? null, montaj: o.montaj || null, onden: o.onden ?? null, x: x == null ? null : Math.round(x)}}
 }
 function bsAc(yazi) { const f = bsFormu(yazi); if (!f) return; IS.koy = null; IS.sec = null; IS.hata = ""; IS.taslak = {}; IS.form = f; isCiz() }
 const bsTam = f => f.v.w > 0 && f.v.h > 0 && (f.tur === "ocak" || !!f.v.montaj || f.montajsiz);
@@ -100,24 +100,25 @@ function bsEskidi() { const f = IS.form; if (f && f.basit && f.yazi != null && I
 let bsSira = Promise.resolve();                               // art arda değişiklikler bir öncekinin yazdığı satırı değiştirir
 const bsKaydet = () => { const f = IS.form; return bsSira = bsSira.then(() => bsYaz(f)).catch(e => isUyar(e.message)) };
 async function bsYaz(f) {
-  const v = f.v, t = f.eski, o = {tur: f.tur, kenar: f.kenar, montaj: v.montaj, ...(bsTam(f) ? {w: v.w, h: v.h, r: v.r} : {})};
+  const v = f.v, t = f.eski, o = {tur: f.tur, kenar: f.kenar, montaj: v.montaj, onden: v.onden, ...(bsTam(f) ? {w: v.w, h: v.h, r: v.r} : {})};
   if (t && !f.tasindi) Object.assign(o, t.yer ? {yer: t.yer, kenar: null} : {yan: t.yan, bas: t.bas, dolap: t.dolap, kay: t.kay});      // yalnız ölçü değişti: kağıttaki yer yazısı kalsın
   else if (v.x != null) Object.assign(o, {yan: "soldan", bas: Math.round(v.x), dolap: null});
   else if (f.yer) { if (!bsTam(f)) return false; Object.assign(o, {yer: f.yer, kenar: null}) }
   const once = new Set(IS.d.ogeler.map(x => x.yazi));
   if (!await isGonder(f.yazi != null ? {is: "degistir", yazi: f.yazi, oge: o} : {is: "ekle", oge: o})) return false;
   const yeni = IS.d.ogeler.find(x => x.tur === f.tur && !once.has(x.yazi)); if (yeni) f.yazi = yeni.yazi;
-  const y = bsFormu(f.yazi); if (y) { f.eski = y.eski; f.kenar = y.kenar; f.tasindi = false; if (v.x == null) v.x = y.v.x }
+  const y = bsFormu(f.yazi); if (y) { f.eski = y.eski; f.kenar = y.kenar || f.kenar; f.tasindi = false; if (v.x == null) v.x = y.v.x }
   if (IS.form === f) isCiz(); return true
 }
 async function bsAlan(a, n) {
   const f = IS.form, v = f.v, L = f.kenar && isKenar(f.kenar) ? bsBoy(isKenar(f.kenar)) : 0; delete IS.taslak["b:" + a];
+  if (n == null && a === "onden") { v.onden = null; isForm(); isHayalet(); return f.yazi != null || bsTam(f) ? bsKaydet() : undefined }      // boş: yer kurala döner
   if (n == null && (a === "r" || !bsTam(f) && a !== "sol" && a !== "sag")) { v[a] = null; isForm(); return a === "r" && bsTam(f) ? bsKaydet() : undefined }
-  if (n == null || n < 0 || !n && a !== "r" && a !== "sol" && a !== "sag") { isForm(); return isUyar("Ölçüyü yazın") }
+  if (n == null || n < 0 || !n && a !== "r" && a !== "onden" && a !== "sol" && a !== "sag") { isForm(); return isUyar("Ölçüyü yazın") }
   if (a === "sol" || a === "sag") {
     const x = a === "sol" ? n : L - n; if (x < 0 || x > L) { isForm(); return isUyar(`Bu kenar ${isBirimli(L)}; ölçü daha kısa olmalı`) }
     v.x = x; f.tasindi = true
-  } else { v[a] = n; if (a !== "r" && !(v.w > 0 && v.h > 0)) return isForm() }
+  } else { v[a] = n; if (a !== "r" && a !== "onden" && !(v.w > 0 && v.h > 0)) return isForm() }
   isForm(); isHayalet(); if (f.yazi != null || bsTam(f)) return bsKaydet()
 }
 function bsYap(a) {
@@ -139,20 +140,24 @@ function bsYap(a) {
 // ── sağdaki kart ──
 function bsKoyKart() {
   const y = IS.koy, ad = AD[y.tur];
-  return `<div class="isbas"><div><b>${ad} ekle</b><small>${y.adim === "on" ? "Önce tezgahın önü" : "Yerini seçin"}</small></div>${isDug({y: "bs-vaz"}, "Vazgeç")}</div>` + (y.adim === "on"
-    ? `<p>Odaya bakan kenar bulunamadı. Çizimde <b>önünde durulan bütün kenarlara</b> tıklayın.</p><p class="mut">Seçilen: ${y.secim.size ? [...y.secim].map(esc).join(", ") : "yok"}. Seçmediğiniz kenarlar duvara dayanıyor sayılır.</p><div class="ekle">${isDug({y: "bs-devam"}, "Devam", false, `data-ana="1" ${y.secim.size ? "" : "disabled"}`)}</div>`
+  return `<div class="isbas"><div><b>${ad ? ad + " ekle" : "Odaya bakan kenarlar"}</b><small>${!ad ? "Çizimde seçin" : y.adim === "on" ? "Önce tezgahın önü" : "Yerini seçin"}</small></div>${isDug({y: "bs-vaz"}, "Vazgeç")}</div>` + (y.adim === "on"
+    ? `<p>${ad ? "Odaya bakan kenar bulunamadı. " : ""}Çizimde <b>önünde durulan ve açıkta kalan bütün kenarlara</b> tıklayın.</p><p class="mut">Seçilen: ${y.secim.size ? [...y.secim].map(esc).join(", ") : "yok"}. Seçmediğiniz kenarlar duvara dayanıyor sayılır.</p><div class="ekle">${isDug({y: "bs-devam"}, "Devam", false, `data-ana="1" ${y.secim.size ? "" : "disabled"}`)}</div>`
     : `<p>Çizimde ${ad.toLocaleLowerCase("tr")} nereye gelecekse oraya tıklayın. Yeri sonra sürükleyerek ya da ölçü yazarak düzeltebilirsiniz.</p>`)
 }
 function bsKart() {
   const f = IS.form, v = f.v, ev = f.tur === "eviye", e = f.kenar && isKenar(f.kenar), L = e ? bsBoy(e) : 0, ad = AD[f.tur], o = [];
-  const al = (a, yazi, mm, not) => isAlan("b:" + a, yazi, mm, {not});
+  const al = (a, yazi, mm, not, ornek) => isAlan("b:" + a, yazi, mm, {not, ornek}), kural = e && v.x != null && bsKutu(f.tur, e, v.x, {...v, onden: null});
   o.push(`<div class="isbas"><div><b>${ad}</b><small>Değişiklikler kendiliğinden kaydedilir</small></div>${isDug({y: "bs-kapat"}, "Tamam", false, 'data-ana="1"')}</div>`);
   if (!bsTam(f)) o.push(`<div class="eksik"><p>${v.w > 0 && v.h > 0 ? "<b>Alttan mı, üstten mi?</b> Seçilmeden kesim açılmaz." : `<b>${ad} kaç ölçü?</b> Seçilmeden kesim açılmaz. Modelin kağıdındaki kesim ölçüsüyle aynı olmalı.`}</p>${bsYarim(f) ? isDug({y: "bs-sonra"}, "Ölçüyü sonra seçeceğim") : ""}</div>`);
   else if (e && v.x != null && !bsSigar(bsKutu(f.tur, e, v.x, v), f.yazi)) o.push(`<div class="sorun kritik">Bu ölçü buraya sığmıyor: kenara ya da başka bir kesime ${isBirimli(BS_KENAR)}'den yakın. Taşıyın ya da ölçüyü küçültün.</div>`);
+  else if (!e) { const h = IS.d.hatalar.find(h => h.startsWith(ad)); if (h) o.push(`<div class="sorun kritik">${esc(h)}</div>`) }      // kesim açılamadı: çizimde yeri yok, nedeni kartta dursun
   o.push(isBolum("Kesim ölçüsü", isSeg("Hazır ölçüler", BS_OLCU[f.tur].map(k => isDug({y: "bs-olcu", o: k}, `${isYaz(k[0])} × ${isYaz(k[1])}`, v.w === k[0] && v.h === k[1]))) + al("w", "En", v.w, "sağdan sola") + al("h", "Boy", v.h, "önden arkaya") +
     (ev ? isSeg("Montaj", [["alttan", "Alttan takılır"], ["ustten", "Üstten oturur"]].map(([d, y]) => isDug({y: "bs-montaj", v: d}, y, v.montaj === d))) : "")));
-  if (e && v.x != null) o.push(isBolum("Yeri", `<p class="mut">Çizimde sürükleyin ya da ${ad.toLocaleLowerCase("tr")} ortasına kadar olan ölçüyü yazın.</p>` + al("sol", "Soldan", v.x) + al("sag", "Sağdan", Math.round(L - v.x))));
-  o.push(isGizli("Diğer", isAlan("b:r", "Köşe yarıçapı", v.r, {ornek: isYaz(10)}) + (f.yazi != null ? `<div class="ekle">${isDug({y: "bs-kagit"}, "Yerini dolaba ya da lazer noktasına göre gir")}</div>` : "")));
+  const kagit = f.yazi == null ? "" : `<div class="ekle">${isDug({y: "bs-kagit"}, IS.d.yerler.length ? "Dolaba ya da lazer noktasına göre yaz" : "Dolaba göre yaz")}</div>`;
+  if (e && v.x != null) o.push(isBolum("Yeri", `<p class="mut">Çizimde sürükleyin ya da ${ad.toLocaleLowerCase("tr")} ortasına kadar olan ölçüyü yazın.</p>` + al("sol", "Soldan", v.x) + al("sag", "Sağdan", Math.round(L - v.x)) +
+    al("onden", "Önden", v.onden, `taşın ${e.ad} kenarından kesime${kural && bsTam(f) ? `; boşsa ${isBirimli(kural.onden)}` : ""}`, kural && bsTam(f) ? isYaz(Math.round(kural.onden)) : "") + kagit));
+  else if (kagit) o.push(isBolum("Yeri", al("onden", "Önden", v.onden, "taşın ön kenarından kesime; boşsa uygulama yerleştirir") + kagit));
+  o.push(isGizli("Diğer", isAlan("b:r", "Köşe yarıçapı", v.r, {ornek: isYaz(10)})));
   o.push(`<div class="ekle">${isDug({y: "bs-sil"}, (ev ? "Eviyeyi" : "Ocağı") + " sil")}</div>`);
   return o.join("")
 }
@@ -174,14 +179,16 @@ function bsHayalet() {
   if (k && !cizili) { const [cx, cy] = isOrta(k.yol); o.push(`<polygon points="${k.yol.map(q => P(...q).map(t => t.toFixed(1)).join(",")).join(" ")}" class="koyulan${bsSigar(k, f && f.yazi) ? "" : " olmaz"}"/><text x="${cx}" y="${cy}" class="kes-ad">${AD[tur].toLocaleUpperCase("tr")}</text>`) }
   const {d} = bsYon(e), n = isDis(e), kay = 32 + isTasan(e, n), L = bsBoy(e), q = t => { const p = P(e.sol[0] + d[0] * t, e.sol[1] + d[1] * t); return [p[0] + n[0] * kay, p[1] + n[1] * kay] }, A = q(0), B = q(x), C = q(L);
   const cz = (a, b, yazi) => { const aci = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI, don = aci > 90 ? aci - 180 : aci < -89.9 ? aci + 180 : aci, m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; o.push(`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" class="olcu"/>` + (Math.hypot(b[0] - a[0], b[1] - a[1]) > 34 ? `<text x="${m[0]}" y="${m[1]}" class="olcuyazi" transform="rotate(${don.toFixed(1)} ${m[0]} ${m[1]})">${yazi}</text>` : "")) };
-  cz(A, B, isKisa(x)); cz(B, C, isKisa(L - x)); [A, B, C].forEach(t => o.push(`<circle cx="${t[0]}" cy="${t[1]}" r="3" class="olcuuc"/>`));
+  cz(A, B, isKisa(x)); cz(B, C, isKisa(L - x));
+  if (k && !y && bsTam(f)) { const [p0, p1] = k.yol, u = [(p1[0] - p0[0]) / 3, (p1[1] - p0[1]) / 3], ort = [(e.a[0] + e.b[0]) / 2, (e.a[1] + e.b[1]) / 2], yan = Math.hypot(k.on[0] + u[0] - ort[0], k.on[1] + u[1] - ort[1]) > Math.hypot(k.on[0] - u[0] - ort[0], k.on[1] - u[1] - ort[1]) ? 1 : -1, kay = ([x, y]) => P(x + u[0] * yan, y + u[1] * yan), a = kay(k.on), b = kay([(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2]); cz(a, b, isKisa(k.onden)); [a, b].forEach(t => o.push(`<circle cx="${t[0]}" cy="${t[1]}" r="2" class="olcuuc"/>`)) }      // önden: hangi kenardan ölçüldüğü çizimde görünsün, kenar boyunun yazısına binmesin
+  [A, B, C].forEach(t => o.push(`<circle cx="${t[0]}" cy="${t[1]}" r="3" class="olcuuc"/>`));
   g.innerHTML = o.join("")
 }
 function bsUzer() {                                           // yerleştirirken fare hareketi
   const y = IS.koy, kap = $("iscizim"), ip = bsUyariT ? {} : $("isipucu"); if (!bsUyariT) ip.classList.add("dolu");
   kap.querySelectorAll(".uzer").forEach(x => x.classList.remove("uzer"));
   if (y.adim === "on") {
-    ip.textContent = "Odaya bakan bütün kenarlara tıklayın, sonra Devam"; const v = IS.fare && isBul(isYer(IS.fare)), k = v && v.kenar && isBulunan(v); if (k) k.classList.add("uzer"); return
+    ip.textContent = "Odaya bakan ve açıkta kalan bütün kenarlara tıklayın, sonra Devam"; const v = IS.fare && isBul(isYer(IS.fare)), k = v && v.kenar && isBulunan(v); if (k) k.classList.add("uzer"); return
   }
   if (IS.fare) y.yer = bsNerede(bsMm(isYer(IS.fare)), BS_TASLAK[y.tur][0]);
   ip.textContent = `${AD[y.tur]} nereye? Tıklayıp bırakın (Esc: vazgeç)`; bsHayalet()

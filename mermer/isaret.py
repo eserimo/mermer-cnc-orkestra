@@ -4,7 +4,7 @@ Tek kaynak nottur. `durum` notu motora okutur ve ekranda gösterilecek her şeyi
 nota satır olarak yazar ve yeni notu döner. Elle yazılmış, burada tanınmayan satırlara dokunulmaz."""
 from __future__ import annotations
 import math, re
-from shapely.geometry import Polygon
+from shapely.geometry import LineString, Point, Polygon
 from . import leica, leica_kural as K, mimar as M
 
 S, SI, B = r"(\d+(?:[.,]\d+)?)", r"(\d+)", r"(?: ?(cm|mm))?"
@@ -32,7 +32,10 @@ def satir_oku(satir: str) -> dict | None:
     x = _yalin(satir)
     if not x or "__" in x:
         return None
-    m = lambda k: re.fullmatch(k, x)
+    m = lambda k: re.fullmatch(k, x); onden = None
+    if re.match(r"(?:eviye|lavabo|ocak)\b", x):                # 'önden 50' satırın neresinde yazılmışsa oradan alınır
+        x = re.sub(r" ?[,;] ?(?=" + K.KESIM_EKI + ")", " ", x)
+        if g := re.search(K.ONDEN, x): onden = K.onden_mm(g); x = re.sub(" +", " ", x[:g.start()] + " " + x[g.end():]).strip()
     if g := m(r"acik uc\w* ?[:=]? ?yok"): return {"tur": "uclar", "liste": []}
     if g := m(r"acik uc\w* ?[:=] ?" + LISTE): return {"tur": "uclar", "liste": _cift(g[1])}
     if g := m(r"alin kenar\w* ?[:=] ?" + LISTE): return {"tur": "alin_kenar", "liste": _cift(g[1])}
@@ -66,7 +69,7 @@ def satir_oku(satir: str) -> dict | None:
         return {"tur": "cila", "k": (g[1], g[2]), "sol": "sol" in g[3], "sag": "sag" in g[3], "ust": float((re.search(r"ust (\d+)", g[3]) or [0, 0])[1])}
     if g := m(r"(eviye|lavabo|ocak) ?[:=]? ?yok"): return {"tur": "ocak_yok" if g[1] == "ocak" else "eviye_yok"}
     kes = r"(eviye|lavabo|ocak) ?[:=]?(?: ?(\d{3,4})" + X + r"(\d{3,4}))?(?: r ?" + S + ")?(?: (alttan|ustten))?"
-    ort = lambda g: {"tur": "ocak" if g[1] == "ocak" else "eviye", "w": g[2] and _mm(g[2]), "h": g[3] and _mm(g[3]), "r": g[4] and _mm(g[4]), "montaj": g[5]}
+    ort = lambda g: {"tur": "ocak" if g[1] == "ocak" else "eviye", "w": g[2] and _mm(g[2]), "h": g[3] and _mm(g[3]), "r": g[4] and _mm(g[4]), "montaj": g[5], "onden": onden}
     if g := m(kes + " kenar " + A + " (soldan|sagdan) " + SI + r" (?:dolap (\d+)(?: (sola|saga) (\d+))?|ortasi)"):
         return {**ort(g), "k": (g[6], g[7]), "yan": g[8], "bas": _mm(g[9]), "dolap": g[10] and _mm(g[10]), "kay": (_mm(g[12]) * (1 if g[11] == "saga" else -1)) if g[12] else 0.0}
     if (g := m(kes + r" yer (\d+) ?([-–+]) ?(\d+)(?: (alttan|ustten))?")) and g[2]:
@@ -117,10 +120,11 @@ def satir_yaz(d: dict) -> str:
     if t in ("eviye", "ocak"):
         bas = t + (f" {_s(d['w'], 0)}x{_s(d['h'], 0)}" if d.get("w") else "") + (f" r{_s(d['r'])}" if d.get("r") is not None else "")
         mon = {"alttan": " alttan", "ustten": " üstten"}.get(d.get("montaj"), "")
-        if d.get("yer"): return f"{bas} yer {d['yer']}{mon}"
+        onu = f" önden {_s(d['onden'])}" if d.get("onden") is not None else ""
+        if d.get("yer"): return f"{bas} yer {d['yer']}{mon}{onu}"
         yan = "soldan" if d["yan"] == "soldan" else "sağdan"
         son = f"dolap {_s(d['dolap'], 0)}" + (f" {'sağa' if d['kay'] > 0 else 'sola'} {_s(abs(d['kay']), 0)}" if d.get("kay") else "") if d.get("dolap") else "ortası"
-        return f"{bas}{mon} kenar {k} {yan} {_s(d['bas'], 0)} {son}"
+        return f"{bas}{mon} kenar {k} {yan} {_s(d['bas'], 0)} {son}{onu}"
     if t == "ek_tezgah":
         return f"ek tezgah {_s(d['w'])}" + (f"/{_s(d['w2'])}" if d.get("w2") else "") + f"x{_s(d['h'])}" + (" alın " + " ".join(_YAZ[a] for a in d["alin"]) if d.get("alin") else "")
     if t == "ek_parca": return "ek parça " + (f"{d['adet']} adet " if d.get("adet", 1) > 1 else "") + f"{_s(d['w'], 0)}x{_s(d['h'])}"
@@ -129,7 +133,7 @@ def satir_yaz(d: dict) -> str:
 
 # ───────────────────────── nota yaz ─────────────────────────
 SIRA = ["is_adi", "isaret", "kenar_nokta", "duvar_cizgi", "duvar_payi", "on_tasma", "alin_kenar", "uclar", "dik", "tasma", "kenar_alin", "serit", "tas",
-        "eviye_yok", "eviye", "ocak_yok", "ocak", "arka", "kalinlik_dus", "plaka", "uzat", "panel_yok", "panel_h", "panel_boy", "cila",
+        "eviye_yok", "eviye", "ocak_yok", "ocak", "arka", "kalinlik_dus", "plaka", "uzun_parca", "uzat", "panel_yok", "panel_h", "panel_boy", "cila",
         "priz", "pencere", "kertik", "davlumbaz", "ayak", "ek_tezgah", "ek_parca"]
 _N, _BR = r"\d+(?:[.,]\d+)?", r"(?:cm|mm)"
 _L = r"\d+(?:\s*[-–]\s*\d+)?(?:\s*,\s*\d+(?:\s*[-–]\s*\d+)?)*"
@@ -141,22 +145,21 @@ TEKIL = {"is_adi": r"^\s*is\s*adi\s*[:=].*$",
          "serit": rf"\balin\s*serid\w*\s*{_N}\s*{_BR}\b",
          "tas": rf"\btas\b(?:\s*adi)?\s*[:=]?[^\n,;]*?{_N}\s*{_BR}\b",
          "arka": rf"\b(?:arka\s*)?cita\s*(?:{_N}\s*{_BR}\b|yok\b)|\barka\s*yok\b|\btezgah\s*arasi\s*{_N}\s*{_BR}\b",
-         "plaka": r"\bplaka\s*\d{3,4}\s*[x×*]\s*\d{3,4}",
+         "plaka": r"\bplaka\s*\d{3,4}\s*[x×*]\s*\d{3,4}", "uzun_parca": K.UZUN_PARCA,
          "eviye_yok": r"\b(?:eviye|lavabo)\s*[:=]?\s*yok\b", "ocak_yok": r"\bocak\s*[:=]?\s*yok\b",
          "uclar": rf"\bacik\s*uc\w*\s*[:=]?\s*(?:yok\b|{_L})", "alin_kenar": rf"\balin\s*kenar\w*\s*[:=]\s*{_L}|\balin\s*yok\b|\balinsiz\b",
          "panel_yok": rf"\bpanel\w*\s*yok\s*[:=]?\s*{_L}",
          "isaret": rf"\bisaret\s*nokta\w*\s*[:=]\s*{_L}", "kenar_nokta": rf"\bkenar\s*nokta\w*\s*[:=]\s*{_L}"}
 # kalıbın doldurulmamış ('___') satırları: aynı bilgi yazılınca yerine geçilir
 BOS = (("is adi", "is_adi"), ("eviye", "eviye"), ("ocak", "ocak"), ("isaret nokta", "isaret"), ("acik uc", "uclar"), ("on tasma", "on_tasma"), ("tas:", "tas"),
-       ("alin serid", "serit"), ("tezgah arasi", "arka"), ("plaka", "plaka"), ("davlumbaz", "davlumbaz"), ("panel yok", "panel_yok"), ("panel yuksekligi", "panel_h"),
+       ("alin serid", "serit"), ("tezgah arasi", "arka"), ("plaka", "plaka"), ("uzun parca", "uzun_parca"), ("davlumbaz", "davlumbaz"), ("panel yok", "panel_yok"), ("panel yuksekligi", "panel_h"),
        ("panel", "panel_boy"), ("pencere", "pencere"), ("priz", "priz"), ("kalinlik dus", "kalinlik_dus"), ("duvar pay", "duvar_payi"), ("tasma", "tasma"),
        ("uzat", "uzat"), ("ek parca", "ek_parca"))
 
 
 def _duz(s: str) -> str:
     """_sade'nin harf sayısını değiştirmeyen hali (bulunan yer özgün satırda da aynı yerdir)."""
-    d = "".join((c.replace("İ", "i").lower() or c)[0] for c in s).translate(str.maketrans("ıçşöüğ", "icsoug"))
-    return d
+    return K._harf(s)
 
 
 def _tur(satir: str) -> str | None:
@@ -242,9 +245,10 @@ def _kenarlar(L, oto) -> list[dict]:
         for i, e in enumerate(ko.kenarlar):
             s = _sirali(e.adlar[1:-1] if e.basamak else e.adlar, N); a, b = pts[i], pts[(i + 1) % n]
             komsu = ko.kenarlar[i - 1].on or ko.kenarlar[(i + 1) % n].on
+            otomu = lambda x: any(frozenset(c) in oto for c in zip(x.adlar, x.adlar[1:]))
             out.append({"ad": f"{s[0]}-{s[-1]}" if len(s) > 1 else "", "adlar": s, "tezgah": k + 1, "a": a, "b": b, "u": math.dist(a, b),
                         "ham_u": math.dist(ham[i], ham[(i + 1) % n]), "on": bool(e.on), "basamak": e.basamak, "uc": not e.on and not e.basamak and komsu,
-                        "oto": any(frozenset(c) in oto for c in zip(e.adlar, e.adlar[1:])), "pay": L.paylar[k][i] if L.paylar[k] else 0.0,
+                        "oto": otomu(e), "uc0": not e.basamak and not otomu(e) and (otomu(ko.kenarlar[i - 1]) or otomu(ko.kenarlar[(i + 1) % n])), "pay": L.paylar[k][i] if L.paylar[k] else 0.0,
                         "sec": len(s) > 1})                 # basamakta yalnız kendi noktaları; ona sadece taşma yazılır
     return out
 
@@ -259,6 +263,14 @@ def _sahibi(k, kenarlar) -> dict | None:
     """Satırdaki iki noktanın gösterdiği kenar."""
     l = [e for e in kenarlar if e["sec"]]
     return next((e for e in l if k[0] in e["adlar"] and k[1] in e["adlar"]), None) or next((e for e in l if not e["basamak"] and _icinde(k, e["adlar"])), None)
+
+
+def _onu(g, t, kenarlar) -> dict:
+    """Kesimin önündeki kenar ve ona uzaklığı (mm): motorun ölçtüğü kenar, ekran yeniden tahmin etmez."""
+    l = [e for e in kenarlar if e["on"] and e["sec"] and not e["basamak"]]; p = Point(t["on_yeri"]) if t.get("on_yeri") else g
+    if not l: return {"onden": None, "on_kenar": None}
+    e = next((e for e in l if t.get("on_adlar") and set(e["adlar"]) <= set(t["on_adlar"])), None) or min(l, key=lambda e: LineString([e["a"], e["b"]]).distance(p))
+    return {"onden": round(t["on_mm"] if t.get("on_mm") is not None else LineString([e["a"], e["b"]]).distance(g), 1), "on_kenar": e["ad"]}
 
 
 def _tur_belli(ay) -> bool:
@@ -330,20 +342,21 @@ def durum(yol: str, metin: str) -> dict:
         if cizgi and "kontur bozuldu" in msg:
             msg = f"Eğik duvar {', '.join('-'.join(c['k']) for c in cizgi)} tezgahla birleşmiyor. Yanındaki kenar oraya kadar taşıyorsa o kenara tıklayıp payını \"Dışarı +\" ile yazın"
         if msg not in hata: hata.append(msg)
-    kesim = [{"tur": t["tur"], "yol": list(g.exterior.coords), "yazi": next((o["yazi"] for o in ogeler if o["tur"] in ("eviye", "ocak") and _yalin(o["yazi"]).endswith(_yalin(t["ad"]))), None)} for g, t in L.bosluklar]
+    kesim = [{"tur": t["tur"], "yol": list(g.exterior.coords), **_onu(g, t, kenarlar), "yazi": next((o["yazi"] for o in ogeler if o["tur"] in ("eviye", "ocak") and _yalin(o["yazi"]).endswith(_yalin(t["ad"]))), None)} for g, t in L.bosluklar]
     olcusuz = [o for o in ogeler if o["tur"] in ("eviye", "ocak") and not o.get("w")]      # motor bekleyenleri not sırasıyla ekler
     bek = [{"tur": t, "yol": [*y[0], *y[1][::-1]], "yazi": olcusuz[i]["yazi"] if len(olcusuz) == len(L.bekleyen) and olcusuz[i]["tur"] == t else None} for i, (t, y, _) in enumerate(L.bekleyen)]
     yerler = leica._isaret_cifti(L) + [f"{y['refler'][0]}-{y['refler'][1]}" for k, t in enumerate(L.tezgahlar)
                                        for y in K.referans_yuvalari([r for r in L.referanslar if r["tezgah"] == k], Polygon(max(getattr(t, "geoms", [t]), key=lambda g: g.area).exterior))]
     panel = ay["panel_mm"] + ay["kalinlik_dus"] if ay["panel_mm"] else 0
+    pw, ph = ay["plaka"] or (3200.0, 1600.0); kollar = leica.uzun_kollar(L, pw - 10, ph - 10)      # orkestra.py ile aynı: yazılmazsa 3200×1600, her yandan 5 mm pay
     return _yuvarla({
         "metin": metin, "kenarlar": kenarlar, "kesimler": kesim, "bekleyen": bek, "delikler": delikler, "ogeler": ogeler, "elle": elle, "eksik": eksik, "hatalar": hata,
-        "yerler": yerler, "uclar_belli": _tur_belli(ay), "cizgiler": L.cizgiler, "duvar_cizgileri": cizgi,
+        "yerler": yerler, "uclar_belli": _tur_belli(ay), "cizgiler": L.cizgiler, "duvar_cizgileri": cizgi, "uzun_kollar": kollar,
         "kontur": [list(Polygon(max(getattr(t, "geoms", [t]), key=lambda g: g.area).exterior).exterior.coords) for t in L.tezgahlar],
         "noktalar": [{"ad": n, "x": x, "y": y, "isaret": n in isaret or any(r["no"] == n for r in L.referanslar), "nota": n in isaret, "supheli": n in supheli} for (x, y), n in zip(L.noktalar, L.numaralar)],
         "genel": {"is_adi": K.is_adi(temiz), "on_tasma": ay["on_tasma"] if ay["tasma_belli"] else None, "duvar_payi": ay["duvar_payi"], "tas": re.sub(r"\s*\d+(?:[.,]\d+)?\s*(?:cm|mm)\s*$", "", ay["tas"] or ""), "kalinlik": ay["kalinlik_mm"],
-                  "serit": ay["serit_mm"], "arka": None if not ay["arka_belli"] else {"tur": "panel", "mm": panel} if panel else {"tur": "cita", "mm": ay["cita_mm"]} if ay["cita_mm"] else {"tur": "yok", "mm": 0},
-                  "kalinlik_dus": ay["kalinlik_dus"], "plaka": list(ay["plaka"]) if ay["plaka"] else None,
+                  "serit": ay["serit_mm"], "serit_son": leica.serit_eni(ay), "arka": None if not ay["arka_belli"] else {"tur": "panel", "mm": panel} if panel else {"tur": "cita", "mm": ay["cita_mm"]} if ay["cita_mm"] else {"tur": "yok", "mm": 0},
+                  "kalinlik_dus": ay["kalinlik_dus"], "plaka": list(ay["plaka"]) if ay["plaka"] else None, "uzun_parca": ay.get("uzun_parca"),
                   "eviye": "yok" if re.search(TEKIL["eviye_yok"], K._sade(temiz)) else "var" if ev else None, "ocak": "yok" if re.search(TEKIL["ocak_yok"], K._sade(temiz)) else "var" if oc else None}})
 
 
@@ -364,7 +377,8 @@ def _sayi(v, ad, alt, ust, tam=False) -> float:
 
 
 GENEL = {"on_tasma": ("Ön taşma", 0, 400, True, lambda v: f"ön taşma {_s(v)}"), "duvar_payi": ("Duvar payı", 0, 50, False, lambda v: f"duvar payı {_s(v)} mm"),
-         "kalinlik_dus": ("Düşülecek kalınlık", 1, 200, False, lambda v: f"kalınlık düş {_cm(v)} cm"), "serit": ("Alın şeridi eni", 5, 400, False, lambda v: f"alın şeridi {_s(v)} mm")}
+         "kalinlik_dus": ("Düşülecek kalınlık", 1, 200, False, lambda v: f"kalınlık düş {_cm(v)} cm"), "serit": ("Alın şeridi eni", 5, 400, False, lambda v: f"alın şeridi {_s(v)} mm"),
+         "uzun_parca": ("Uzun parça boyu", 300, 4000, True, lambda v: f"uzun parça {_s(v)}")}
 
 
 def _genel(metin, alan, v):
@@ -434,6 +448,7 @@ def _oge(d: dict, kenarlar) -> dict:
         ad = t.capitalize()
         if d.get("w") or d.get("h"): o["w"], o["h"] = _sayi(d.get("w"), f"{ad} kesim eni", 150, 1500, True), _sayi(d.get("h"), f"{ad} kesim boyu", 150, 900, True)
         if d.get("r") is not None: o["r"] = _sayi(d["r"], "Köşe yarıçapı", 0, 450)
+        o["onden"] = _sayi(d["onden"], f"{ad} için önden", 0, 2500) if d.get("onden") is not None else None
         o["montaj"] = d.get("montaj") if t == "eviye" and d.get("montaj") in ("alttan", "ustten") else None
         if d.get("yer"):
             if not re.fullmatch(r"\d+[-+]\d+", str(d["yer"])): raise ValueError("Yer '8-9' ya da '32+606' gibi olmalı")

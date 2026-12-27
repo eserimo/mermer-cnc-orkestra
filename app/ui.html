@@ -84,8 +84,16 @@ canvas{width:100%;height:460px;border-radius:10px;cursor:grab;touch-action:none;
 .eksik{border-left:3px solid var(--warn);padding:2px 0 2px 10px;margin:0 0 12px;font-size:13px}.eksik p{margin-bottom:6px!important}.eksik>button{margin:0 6px 6px 0;padding:5px 10px;font-size:13px}.tamam{border-left:3px solid var(--ok);padding:6px 0 6px 10px;margin-bottom:12px;font-size:13px}
 .uc{display:flex;align-items:center;justify-content:space-between;gap:8px}.uc .seg{flex:0 0 auto;margin:4px 0}.link{border:0;background:none;padding:0;color:var(--acc);text-align:left;font-size:13px}
 @media (max-width:1180px){.isduzen{grid-template-columns:1fr}}
+#isadim{display:flex;gap:6px;margin:0 0 12px}#isadim button{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:8px;padding:8px;border-radius:8px;font-size:13px;color:var(--mut)}#isadim i{flex:none;width:22px;height:22px;line-height:22px;border-radius:50%;background:var(--chip);font-style:normal;font-size:12px;font-weight:600;text-align:center}
+#isadim .su{border-color:var(--acc);color:var(--ink);font-weight:600}#isadim .su i{background:var(--acc);color:var(--panel)}#isadim .bitti i{background:var(--ok);color:var(--panel)}#isadim .eksikli i{background:var(--warn);color:var(--panel)}
+.adbas{outline:0;margin-bottom:12px;scroll-margin-top:70px}.adbas>b{font-size:16px}.adbas p{color:var(--mut);font-size:13px;margin:4px 0 0!important}.adbas p b{color:var(--ink)}.adalt{display:flex;flex-wrap:wrap;align-items:center;gap:8px;border-top:1px solid var(--line);padding-top:12px}.adalt [data-ana]{flex:1}.adalt small{flex-basis:100%}
+.duv{border-bottom:1px solid var(--line);padding:6px 0 10px}.duv .uc>b{font-size:13px;font-weight:600}.duv>small{margin:0 0 4px}.duv>button{padding:4px 10px;font-size:12px}
+.konbas{display:flex;justify-content:space-between;align-items:center}.konbas h3{margin:0!important}.konbas button{padding:3px 8px;font-size:12px}.kon dl{margin:6px 0 0;font-size:13px}.kon dl div{display:flex;gap:10px;padding:3px 0}.kon dt{flex:0 0 38%;color:var(--mut)}.kon dd{flex:1;min-width:0;margin:0;font-weight:600;overflow-wrap:anywhere}.kon .vars dd,.adbas p .vars{color:var(--warn)}
+@media (max-width:800px){#isadim button{flex:0 1 auto;padding:8px 10px}#isadim button:not(.su) span{display:none}#isadim .su{flex:1}}
 /* dar ekran: tek sütun, iş sırasıyla (1 çizim, 2 işaretleme, 3 notlar, sonuç) */
 @media (max-width:800px){.duzen{display:flex;flex-direction:column;gap:14px;overflow:auto;padding:14px 14px 40px}aside,main{display:contents}.duzen>*>*{flex:none;order:3;min-width:0}aside>.kart{order:2}aside>.kart:first-child{order:0}#iskart{order:1}aside textarea{min-height:200px!important}.boru{grid-template-columns:repeat(2,1fr)}}
+#kyacik{margin-top:10px}#isler{margin-top:10px}#isler summary{cursor:pointer;font-size:13px;font-weight:600}#kyara{margin-top:8px}#kyliste{max-height:260px;overflow:auto;margin-top:4px}.kyacik{border-left:3px solid var(--ok);padding:2px 0 2px 10px}.kyacik b,.kysatir b{display:block;font-size:13px;overflow-wrap:anywhere}.kyacik small,.kysatir small,.kydwg small{color:var(--mut);font-size:11.5px;overflow-wrap:anywhere}
+.kysatir{display:flex;align-items:center;gap:6px;padding:7px 0;border-bottom:1px solid var(--line);font-size:13px}.kysatir span{flex:1;min-width:0}.kysatir button{flex:none}#kyliste .kysatir:last-child{border-bottom:0}.kyburada{color:var(--ok)!important;font-weight:600}.kydwg{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}.kydwg small{flex:1;min-width:200px}.kydwg .hata:empty{display:none}
 .ikili{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .hata{color:var(--bad);font-size:13px;margin-top:6px;overflow-wrap:anywhere}
 a{color:var(--acc)}
@@ -95,15 +103,18 @@ a{color:var(--acc)}
 <aside>
  <div class="kart"><h2>1 · 2D lazer çizimi</h2>
   <input type="file" id="dxf" accept=".dxf">
-  <div class="mut" style="margin-top:6px">Leica'nın 2D DXF dosyası.</div>
+  <div class="mut" style="margin-top:6px">Leica'nın 2D DXF dosyası. Seçince yeni iş açılır ve kendiliğinden kaydedilir.</div>
+  <div id="kyacik" class="gizli" role="status"></div><div id="kyhata" class="gizli" role="alert"></div>
+  <details id="isler" class="gizli"><summary id="kyozet">Kayıtlı işler</summary><input type="text" id="kyara" class="gizli" placeholder="İş ara" aria-label="Kayıtlı işlerde ara"><div id="kyliste"></div></details>
  </div>
- <div class="kart"><h2>3 · Notlar</h2>
+ <div class="kart"><h2>Notlar</h2>
   <div class="mut" id="kalipbilgi" style="margin-bottom:8px">Çizimde işaretledikçe bu notu uygulama yazar. İsterseniz elle de değiştirebilirsiniz; çizim hemen güncellenir.</div>
   <textarea id="metin" style="min-height:300px" placeholder="Önce lazer çizimini seçin, sonra çizimde kenarlara tıklayın."></textarea>
   <button id="kalip" style="margin-top:8px">Boş not kalıbını ekle</button>
   <details style="margin-top:8px"><summary>Ne yazılır?</summary><table>
    <tr><td>eviye 840x480 r17.5 yer 32+606 alttan</td><td>32 numaralı noktadan 606 mm ileride; alttan: önden 105 mm, üstten: ortada</td></tr>
    <tr><td>ocak 564x494 r5 yer 8-9</td><td>8 ile 9'un ortasında</td></tr>
+   <tr><td>ocak 751x491 yer 17+778 önden 50</td><td>Taşın bitmiş ön kenarından kesime 50 mm. Eviyede de olur; yazılmazsa ocak ve üstten eviye ortada, alttan eviye önden 105 mm</td></tr>
    <tr><td>eviye yok / ocak yok</td><td>Yoksa böyle yazın</td></tr>
    <tr><td>işaret noktaları: 8, 9</td><td>Tezgah kenarı olmayan noktalar</td></tr>
    <tr><td>açık uç: 4-7 / açık uç yok</td><td>Duvara dayanmayan uçlar</td></tr>
@@ -139,10 +150,12 @@ a{color:var(--acc)}
   <div class="isust"><h2>2 · Çizimde işaretleyin</h2>
    <span class="renk"><i style="background:var(--ic)"></i>duvar, içeri</span><span class="renk"><i style="background:var(--dis)"></i>açık kenar, dışarı</span><span class="renk"><i style="background:var(--warn)"></i>seçilmedi</span>
    <span class="bosluk"><button class="kucuk" id="isgeri" disabled>Geri al</button><span class="seg" id="isbirim" role="group" aria-label="Ölçü birimi" style="margin:0"><button data-b="cm">cm</button><button data-b="mm">mm</button></span></span></div>
+  <nav id="isadim" aria-label="Adımlar"></nav>
   <div class="isduzen"><div class="isalan"><div class="bsust" id="bsekle" role="group" aria-label="Tezgaha ekle"><button data-tur="eviye">+ Eviye</button><button data-tur="ocak">+ Ocak</button><div id="bscubuk"></div></div><div class="isgor"><span id="isipucu"></span><button class="kucuk" id="isuzak" aria-label="Uzaklaştır" title="Uzaklaştır">−</button><button class="kucuk" id="isyakin" aria-label="Yakınlaştır" title="Yakınlaştır">+</button><button class="kucuk" id="issigdir">Sığdır</button></div><div id="iscizim"></div></div><div id="isform"></div></div>
  </section>
  <div class="boru" id="boru"></div>
  <div class="kart"><h2>Orkestra günlüğü</h2><div class="log" id="log"><div class="mut">Henüz iş yok.</div></div></div>
+ <div class="kart gizli" id="isson"></div>
  <div id="sonuc" class="gizli">
  <div class="sorun kritik gizli" id="bayat" role="status">Bu sonuç eski: çizim ya da not bundan sonra değişti. Kesime vermeyin, "Final çizimi hazırla"ya yeniden basın.</div>
   <div class="kpi" id="kpi"></div>
@@ -158,7 +171,7 @@ a{color:var(--acc)}
 <script>
 const AJANLAR=[["Ölçü","Notu / DXF'i yorumlar"],["Tasarım","Tezgahı çizer"],["Yerleşim","Parçaları dizer"],["Hata Kontrol","Her adımı denetler"],["Final çizim","DXF dosyasını yazar"]];
 const $=id=>document.getElementById(id), esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const api=async(u,b)=>{const r=await fetch(u,b?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)}:{});const j=await r.json();if(!r.ok)throw new Error(j.hata||r.status);return j};
+const api=async(u,b)=>{const r=await fetch(u,b?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)}:{});const j=await r.json();if(!r.ok)throw Object.assign(new Error(j.hata||r.status),{tur:j.tur});return j};
 const DURUM={bos:"Hazır bekliyor",calisiyor:"Ajanlar çalışıyor",onay_bekliyor:"İnsan onayı gerekiyor",hazir:"Final çizim hazır",hata:"Hata"};
 let olayN=0,olaylar=[],durum="bos",tmr=null,son=null;
 function boruCiz(){const s={};olaylar.forEach(o=>{s[o.ajan]=o});const aktif=durum==="calisiyor"&&olaylar.length?olaylar[olaylar.length-1].ajan:null;
@@ -167,17 +180,16 @@ function boruCiz(){const s={};olaylar.forEach(o=>{s[o.ajan]=o});const aktif=duru
 function logCiz(){$("log").innerHTML=olaylar.map(o=>`<div>${o.t} <b>${esc(o.ajan)}</b> ${esc(o.mesaj)}</div>`).join("")||'<div class="mut">Henüz iş yok.</div>';$("log").scrollTop=1e9}
 async function izle(){const r=await api("/api/olaylar?n="+olayN);olaylar.push(...r.olaylar);olayN=olaylar.length;durum=r.durum;
  $("pill").textContent=DURUM[durum];$("pill").className="pill "+durum;boruCiz();logCiz();
- if(durum==="calisiyor"){tmr=setTimeout(izle,400)}else{$("calistir").disabled=false;await sonucYukle()}}
-async function sonucYukle(){const r=await api("/api/sonuc");if(!r.var)return;son=r;$("sonuc").classList.remove("gizli");const o=r.ozet;
+ if(durum==="calisiyor"){tmr=setTimeout(izle,400)}else{$("calistir").disabled=false;await sonucYukle();kyListe()}}
+async function sonucYukle(){const r=await api("/api/sonuc");if(!r.var)return;son=r;KY.olaylar=olaylar;kySonuc();const o=r.ozet;
  $("kpi").innerHTML=[[o.parca,"parça"],[o.plaka,"plaka"],[o.net+" m²","net parça"],["%"+o.verim,"verim"]].map(([b,s])=>`<div><b>${b}</b><span>${s}</span></div>`).join("");
- const D={"final_cizim.dxf":"Final çizim (DXF)","tezgah_plani.dxf":"Ölçülü çalışma çizimi (DXF)"};
- $("s-plakalar").innerHTML=(r.dosyalar.length?`<div class="kart" style="margin-top:12px"><h2>İndir</h2>${r.dosyalar.map(f=>{const a=f.split("/").pop();return `<div><a href="/dosya/${f}" download="${esc(a)}">${esc(D[a]||a)}</a></div>`}).join("")}<p class="mut">Kesimden önce kontrol edin. Kırmızı yarım daire: alınlı (45° gönye) kenar.</p></div>`:"")+r.plakalar.map(p=>`<div class="kart" style="margin-top:12px"><h2 style="text-transform:none;letter-spacing:0;color:var(--ink);font-size:14px">${p.id} — ${p.w}×${p.h} mm</h2><p class="mut">${p.parca} parça</p>${p.svg}</div>`).join("")||'<p class="mut">Final çizim henüz hazır değil. Hata kontrol sekmesindeki eksikleri tamamlayın.</p>';
+ $("s-plakalar").innerHTML=(r.dosyalar.length?`<div class="kart" style="margin-top:12px"><h2>İndir</h2>${kyIndir(r.dosyalar,r.is,r.ad,r.dwg)}<p class="mut">Kesimden önce kontrol edin. Kırmızı yarım daire: alınlı (45° gönye) kenar.</p></div>`:"")+r.plakalar.map(p=>`<div class="kart" style="margin-top:12px"><h2 style="text-transform:none;letter-spacing:0;color:var(--ink);font-size:14px">${p.id} — ${p.w}×${p.h} mm</h2><p class="mut">${p.parca} parça</p>${p.svg}</div>`).join("")||'<p class="mut">Final çizim henüz hazır değil. Hata kontrol sekmesindeki eksikleri tamamlayın.</p>';
  $("s-parcalar").innerHTML=`<table><tr><th>Kod</th><th>Tip</th><th>En</th><th>Boy</th><th>Boşluk</th><th>m²</th><th>Not</th></tr>${r.parcalar.map(p=>`<tr><td>${p.id}</td><td>${p.tip}</td><td>${p.w}</td><td>${p.h}</td><td>${p.bosluk||""}</td><td>${p.m2}</td><td>${esc(p.not)}</td></tr>`).join("")}</table>`;
  const so=r.sorunlar;$("s-sorunlar").innerHTML=((r.sorular||[]).length&&r.durum==="onay_bekliyor"?`<div class="kart" style="margin-top:12px"><h2>Sahadan eksik bilgiler</h2><p class="mut">Ölçüde bulunmayan bilgiler. Gri yazılar yalnızca yazım örneğidir, sahadaki gerçek değeri yazın. Boş bırakılan bilgi eksik sayılır.</p>${r.sorular.map((q,i)=>`<label for="soru${i}" style="display:block;margin-top:10px">${esc(q.soru)}</label><input type="text" id="soru${i}" placeholder="ör. ${esc(q.oneri)}" style="width:100%">`).join("")}<button class="ana" id="cevapla" style="margin-top:12px">Cevapları ekle ve yeniden çalıştır</button></div>`:"")+(so.length?so.map(s=>`<div class="sorun ${s.seviye}"><small>${s.seviye.toUpperCase()} · ${esc(s.kaynak)}</small>${esc(s.mesaj)}</div>`).join(""):'<p class="mut">Sorun bulunmadı.</p>')+
   (r.durum==="onay_bekliyor"&&!r.spec?`<div class="kart" style="margin-top:12px"><h2>İnsan onayı</h2><p class="mut">Yukarıdaki kritik bulgular ölçüden geliyor. Eksik bilgi varsa soldaki ölçü notuna yazıp ajanları yeniden çalıştırın. Bulgular doğruysa olduğu gibi devam edin (ajanlar bulguları kayda geçirerek çizimi üretir).</p><button id="devam" style="margin-top:8px">Bulguları gördüm, eksiklerle devam et</button></div>`:"")+
   (r.durum==="onay_bekliyor"&&r.spec?`<div class="kart" style="margin-top:12px"><h2>İnsan onayı</h2><p class="mut">Spesifikasyonu düzeltip onaylayın; ajanlar kaldığı yerden devam eder.</p><textarea id="specduz" style="min-height:240px;font-family:ui-monospace,Menlo,monospace">${esc(JSON.stringify(r.spec,null,2))}</textarea><button class="ana" id="onayla" style="margin-top:8px">Düzeltildi, devam et</button></div>`:"");
  if($("cevapla"))$("cevapla").onclick=()=>{const c=r.sorular.map((q,i)=>$("soru"+i).value.trim()).filter(Boolean);$("metin").value=($("metin").value.trim()+"\n"+c.join("\n")).trim();isGonder();$("calistir").click()};
- if($("devam"))$("devam").onclick=async()=>{await api("/api/onayla",{});basla()};
+ if($("devam"))$("devam").onclick=async()=>{try{await api("/api/onayla",{is:r.is});basla()}catch(e){alert(e.message)}};
  $("planbtn").classList.toggle("gizli",!r.plan);if(r.plan)$("s-plan").innerHTML=`<div class="kart" style="margin-top:12px"><h2 style="text-transform:none;letter-spacing:0;color:var(--ink);font-size:14px">Tezgah planı — Leica ölçüsünden</h2><p class="mut">Mavi: Disto nokta numaraları · kırmızı kesikli: ek yerleri · tezgah_plani.dxf olarak Final çizim sekmesinde</p>${r.plan}</div>`;
  if($("onayla"))$("onayla").onclick=async()=>{try{const spec=JSON.parse($("specduz").value);await api("/api/onayla",{spec,metin:$("metin").value});basla()}catch(e){alert(e.message)}};
  uc=r.uc_boyut;ciz3();
@@ -186,16 +198,15 @@ document.querySelectorAll("#sekme button").forEach(b=>b.onclick=()=>{document.qu
  ["plan","plakalar","ucb","parcalar","sorunlar"].forEach(s=>$("s-"+s).classList.toggle("gizli",s!==b.dataset.s));if(b.dataset.s==="ucb")ciz3()});
 $("pill").onclick=null;
 const dosyaB64=f=>new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result.split(",")[1]);fr.readAsDataURL(f)});
-async function kalipGetir(){$("hata1").textContent="";try{const f=$("dxf").files[0];if(!f)throw new Error("Önce 2D lazer çizimini (DXF) seçin");
- const k=await api("/api/sablon",{dxf_b64:await dosyaB64(f)});if($("dxf").files[0]!==f)return;
+async function kalipGetir(){$("hata1").textContent="";try{await isBekle();const b=IS.b64;if(!b)throw new Error("Önce 2D lazer çizimini (DXF) seçin");
+ const k=await api("/api/sablon",{dxf_b64:b});if(IS.b64!==b)return;
  const m=$("metin").value.trim();$("metin").value=m?m+"\n\n"+k.sablon:k.sablon;$("kalipbilgi").textContent="Kalıp eklendi. ___ yerlerini doldurun ya da çizimde işaretleyin; # sonrası yalnızca ipucudur.";isGonder()}
  catch(e){$("hata1").textContent=e.message}}
 $("dxf").onchange=()=>{const f=$("dxf").files[0];if(f)isAc(f)};$("kalip").onclick=kalipGetir;
 async function basla(){$("boru").scrollIntoView({behavior:"smooth",block:"start"});olayN=0;olaylar=[];$("calistir").disabled=true;clearTimeout(tmr);izle()}
-$("calistir").onclick=async()=>{$("hata1").textContent="";await isBekle();try{const v={metin:$("metin").value};const f=$("dxf").files[0];if(!f)throw new Error("Önce 2D lazer çizimini (DXF) seçin");v.dxf_b64=await dosyaB64(f);v.dxf_ad=f.name;
- await api("/api/calistir",v);IS.calisan={b64:v.dxf_b64,metin:v.metin};isBayat();basla()}catch(e){$("hata1").textContent=e.message}};
+$("calistir").onclick=async()=>{$("hata1").textContent="";await isBekle();try{if(!IS.b64)throw new Error("Önce 2D lazer çizimini (DXF) seçin");if(KY.benzer)KY.benzer=[];await kyKaydet();
+ const v={metin:$("metin").value,dxf_b64:IS.b64,dxf_ad:IS.ad,kayit:KY.cakisma?null:KY.no};await api("/api/calistir",v);IS.calisan={b64:v.dxf_b64,metin:v.metin};isBayat();basla()}catch(e){$("hata1").textContent=e.message}};
 boruCiz();
-api("/api/olaylar?n=0").then(r=>{if(r.olaylar.length){olaylar=r.olaylar;olayN=olaylar.length;durum=r.durum;$("pill").textContent=DURUM[durum];$("pill").className="pill "+durum;boruCiz();logCiz();if(durum==="calisiyor")izle();else sonucYukle()}});
 // ── 3B görünüm ──
 let uc=[],yaw=-0.6,pitch=0.8,zoom=1;const cv=$("c3"),cx=cv.getContext("2d");
 function ciz3(){const r=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;if(!W)return;cv.width=W*r;cv.height=H*r;cx.setTransform(r,0,0,r,0,0);cx.clearRect(0,0,W,H);if(!uc.length)return;
@@ -207,4 +218,4 @@ function ciz3(){const r=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;i
   const c=f.top[0].reduce((a,v)=>[a[0]+v[0]/f.top[0].length,a[1]+v[1]/f.top[0].length],[0,0]);cx.fillStyle="#3b3530";cx.font="600 12px system-ui";cx.textAlign="center";cx.fillText(f.id,c[0],c[1])})}
 let dr=null;cv.onpointerdown=e=>{dr=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId)};cv.onpointermove=e=>{if(!dr)return;yaw+=(e.clientX-dr[0])*.008;pitch=Math.max(.05,Math.min(1.5,pitch+(e.clientY-dr[1])*.006));dr=[e.clientX,e.clientY];ciz3()};
 cv.onpointerup=()=>dr=null;cv.onwheel=e=>{e.preventDefault();zoom*=e.deltaY<0?1.1:.9;ciz3()};addEventListener("resize",ciz3);
-</script><script src="/isaret.js"></script><script src="/bosluk.js"></script></body></html>
+</script><script src="/isaret.js"></script><script src="/bosluk.js"></script><script src="/adim.js"></script><script src="/kayit.js"></script><script>kyBasla()</script></body></html>

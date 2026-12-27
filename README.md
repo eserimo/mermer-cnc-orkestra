@@ -12,7 +12,8 @@ python3 -m venv .venv
 .venv/bin/python mermer_ai.py          # masaüstü uygulaması (yalnız sunucu: --sunucu, port 8765)
 ```
 
-DWG okumak için LibreDWG (`brew install libredwg`), DWG yazmak için ODA File Converter gerekir.
+DWG indirmek için ücretsiz [ODA File Converter](https://www.opendesign.com/guestfiles/oda_file_converter) bir kez kurulur (Mac, Windows, Linux);
+kurulu değilse yalnız DXF verilir. Yeri farklıysa `MERMER_ODA` ile yazılır. LibreDWG yalnız `mermer.dogrula` komutu için gerekir.
 Claude ile ölçü notu yorumlama isteğe bağlıdır: `ant auth login` ya da `ANTHROPIC_API_KEY`; yoksa kural tabanlı ayrıştırıcı çalışır.
 
 ## Akış
@@ -83,9 +84,11 @@ Claude için: `ant auth login` (ya da `ANTHROPIC_API_KEY`). Model `claude-opus-5
 
 Not elle yazılmak zorunda değildir. Lazer çizimi seçilince ekranda açılır; kenara ya da noktaya tıklanır, seçim nota satır olarak yazılır:
 
-1. **Eksik bilgiler** listesi sırayla sorulur: şüpheli noktalar, tezgahın uçları (duvar / açıkta), ön taşma, eviye, ocak, duvara ne geleceği.
+1. **Beş adımda** sorulur: Tezgah (uçlar, ön taşma) → Eviye ve ocak → Duvarlar → Taş ve ekler → Kontrol. Cevabı notta olan adım atlanır; istenen adıma her an dönülür, çizime tıklamak her adımda çalışır.
+   Çizimde tıklaması zor kısa kenarlar **Tezgah** adımında listelenir. Bir kol tek plakaya sığmıyorsa **Taş ve ekler** adımı nasıl bölüneceğini gösterir; ek yeri **Uzun parça boyu** ile değiştirilir.
+   **Kontrol** adımı final çizime gidecek bütün değerleri listeler. Yazılmayan bilginin yerine alınan değer turuncu görünür (duvar payı 5 mm, alın şeridi 40 mm, plaka 3200x1600 gibi). Eksik ya da hata varken buradan final çizime geçilmez.
 2. **Yeşil** kenar duvara dayanır (içeri), **pembe** kenar açıktadır (dışarı, alınlı), **turuncu kesik** uç henüz seçilmemiştir.
-3. **+ Eviye / + Ocak:** düğmeye basılır, çizimde yerine tıklanır, ölçüsü seçilir. Sürükleyerek ya da "Soldan / Sağdan" ölçüsü yazılarak düzeltilir. Kesim önündeki kenara paralel açılır; taş kenarına ya da başka kesime 40 mm'den yakın yere konmaz. Hazır ölçüler yalnız kolaylıktır, modelin kağıdındaki kesim ölçüsü esastır. Dolaba ya da lazer noktasına göre yer "Diğer" altındadır.
+3. **+ Eviye / + Ocak:** düğmeye basılır, çizimde yerine tıklanır, ölçüsü seçilir. Sürükleyerek ya da "Soldan / Sağdan" ölçüsü yazılarak düzeltilir. Kesim önündeki kenara paralel açılır; taş kenarına ya da başka kesime 40 mm'den yakın yere konmaz. Hazır ölçüler yalnız kolaylıktır, modelin kağıdındaki kesim ölçüsü esastır. Yer, dolabın başı ve eniyle ya da lazer noktasıyla da yazılabilir. **"Önden"** boşsa derinliği kural belirler (ocak ve üstten eviye ortada, alttan eviye önden 105 mm); yazılırsa taşın bitmiş ön kenarından kesime o kadar kalır (notta `önden 50`). Yarımadada iki yan da açıktır: ön, notta adı geçen kenardır.
    Yeşil kenara tıklanınca panel, priz, pencere, kertik ve davlumbaz eklenir. Seçili kenarda SOL ve SAĞ yazar; "soldan" ölçüsü o uçtan başlar.
 4. Ölçüler cm ya da mm girilir (sağ üstteki düğme); nota motorun birimiyle yazılır. Yanlış seçim "Geri al" ile döner.
 5. Tekerlek (dokunmatik yüzeyde iki parmak) ya da `+` / `−` yakınlaştırır, sürüklemek kaydırır, "Sığdır" çizimin tamamına döner. Fare neyin üstündeyse adı çizimin üstünde yazar ve o yer kalınlaşır; tıklama onu seçer. Yarım kalmış eviye, priz gibi bir form çizime ya da "+ Eviye"ye basınca silinmez.
@@ -98,7 +101,13 @@ Başka bir çizim açılınca önceki işin notu kaldırılır. Çizim ya da not
 Disto'nun 2D DXF'i (metre, nokta numaralı tek kontur) doğrudan okunur: birim mm'ye çevrilir, açık kontur
 kapatılıp işaretlenir, sivri köşe / ince boğaz bulunur, plakadan büyük L/U tezgah içbükey köşelerden en kısa
 ek boyuyla bölünür ve `tezgah_plani.dxf` mimarın katman düzeninde (0, 45, DIMENS, LEICA_*) lazer noktalarının üstüne çizilir.
-ODA File Converter kuruluysa aynı plan DWG olarak da yazılır.
+Final çizimin yanındaki **DWG indir** ikisini tek dosyada verir (`mermer/dwg.py`): solda ölçülü plan, sağda plakalara dizilmiş final, AutoCAD 2018 biçiminde.
+
+### Kayıtlı işler
+
+Lazer çizimi seçilince iş açılır; not her değişiklikten sonra kendiliğinden kaydedilir (`app/kayit.py`, `veri/kayitlar/`). Sayfa yenilenince son iş
+kaldığı yerden gelir, eskiler sol üstteki **Kayıtlı işler** listesinden açılır; hazırlanmış final çizimi de oradadır, not sonradan değiştiyse "eski" yazar.
+Aynı iş iki ekranda açıksa biri öbürünün üstüne yazmaz, sorar. Silinen iş yok edilmez, `veri/silinen/` klasörüne taşınır. `veri/` depoya girmez; yedeğini siz alın.
 
 ## Mimar kuralları ve doğrulama
 

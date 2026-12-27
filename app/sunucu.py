@@ -12,10 +12,13 @@ from mermer.orkestra import Orkestra
 from mermer.ajanlar import Baglam, CncAjani
 from mermer.nesting import Slab, placed_geom
 from mermer.report import RENKLER, _path, _3d_data
+from mermer import dwg
+from app import kayit
 
 VERI = os.environ.get("MERMER_VERI", os.path.join(KOK, "veri"))
 os.makedirs(os.path.join(VERI, "plakalar"), exist_ok=True)
 os.makedirs(os.path.join(VERI, "isler"), exist_ok=True)
+DWG_KILIT = threading.Lock()
 STOK_DOSYA, AYAR_DOSYA = os.path.join(VERI, "stok.json"), os.path.join(VERI, "ayar.json")
 
 
@@ -32,6 +35,10 @@ class Durum:
     ork: Orkestra | None = None
     baglam: Baglam | None = None
     is_id: str | None = None
+    kayit: str | None = None         # çalışan işin kaydı
+    metin: str = ""                  # sonucun çıktığı not, yazıldığı gibi
+    ad: str = ""
+    suruyor = False                  # iş parçacığı çalışıyor: final kayda işlenmeden ekrana "hazır" denmez
 
 
 def stok_nesneleri():
@@ -119,7 +126,7 @@ def sonuc_json():
     brut = sum(l.slab.w * l.slab.h / 1e6 for l in b.layouts) or 1
     is_dizin = b.cikti_dizin
     return {
-        "var": True, "durum": ork.durum, "is": Durum.is_id, "proje": (b.spec or {}).get("proje", ""),
+        "var": True, "durum": ork.durum, "is": Durum.is_id, "kayit": Durum.kayit, "metin": Durum.metin, "ad": Durum.ad, "dwg": dwg.var(), "proje": (b.spec or {}).get("proje", ""),
         "spec": b.spec if b.spec and not b.spec.get("_dxf") else None,
         "ozet": {"parca": len(b.parts), "plaka": len(b.layouts), "net": round(net, 2), "brut": round(brut, 2),
                  "verim": round(net / brut * 100, 1) if b.layouts else 0, "estetik": b.estetik.get("ortalama"),
@@ -210,15 +217,35 @@ def is_baslat(veri, onayli=False):
         open(yol, "wb").write(base64.b64decode(veri["dxf_b64"]))
         b.girdi_dxf = yol
     Durum.ork, Durum.baglam, Durum.is_id = Orkestra(), b, is_id
+    Durum.kayit, Durum.metin, Durum.ad = no, metin, ad = veri.get("kayit"), veri.get("metin", ""), kayit.is_ismi(veri.get("metin", ""), veri.get("dxf_ad"))
+    ork, Durum.suruyor = Durum.ork, True
     ayar = oku(AYAR_DOSYA, {})
     sicak = ayar.get("sicak_klasor") if veri.get("otomatik_gonder") else None
 
     def is_parcacigi():
-        Durum.ork.calistir(b, otomatik_gonder=sicak)
-        if sicak and Durum.ork.durum == "hazir":
-            artik_kaydet(b)          # kesime gönderildi: plakalar stoktan düşer
+        try:
+            ork.calistir(b, otomatik_gonder=sicak)
+            if no and ork.durum == "hazir":
+                with contextlib.suppress(kayit.Cakisma):      # iş bu arada silinmiş olabilir
+                    kayit.bitti(VERI, no, metin, is_id, [os.path.relpath(f, VERI) for f in b.dosyalar])
+            if sicak and ork.durum == "hazir":
+                artik_kaydet(b)      # kesime gönderildi: plakalar stoktan düşer
+        finally:
+            Durum.suruyor = False
     threading.Thread(target=is_parcacigi, daemon=True).start()
     return is_id
+
+
+def dwg_hazirla(is_id):
+    """Bitmiş işin DWG'si: mimarın dosyasındaki gibi plan ve plakalar tek çizimde. İlk istekte yazılır, sonra saklanır."""
+    import re
+    dizin = os.path.join(VERI, "isler", str(is_id))
+    if not re.fullmatch(r"IS-\d{8}-\d{6}", str(is_id)) or not os.path.isfile(os.path.join(dizin, "final_cizim.dxf")):
+        raise ValueError("Bu işin final çizimi bulunamadı; yeniden hazırlayın")
+    hedef = os.path.join(dizin, "final_cizim.dwg")
+    with DWG_KILIT:
+        if not os.path.exists(hedef): dwg.yaz(os.path.join(dizin, "final_cizim.dxf"), os.path.join(dizin, "tezgah_plani.dxf"), hedef)
+    return {"dosya": os.path.relpath(hedef, VERI)}
 
 
 def artik_kaydet(b):
@@ -256,8 +283,8 @@ def plaka_ekle(v):
 
 
 # Wi-Fi'den (MERMER_AG=1) gelen cihaz anahtarlı adresle girer ve yalnız çizim hazırlar; ayar, stok ve CNC'ye gönderme bu bilgisayarda kalır
-AGDAN_ACIK = {"/api/calistir", "/api/sablon", "/api/isaret", "/api/onayla"}
-AGDAN_OKUR = {"/", "/isaret.js", "/bosluk.js", "/api/olaylar", "/api/sonuc"}
+AGDAN_ACIK = {"/api/calistir", "/api/sablon", "/api/isaret", "/api/onayla", "/api/dwg", "/api/kayit/yaz", "/api/kayit/ac", "/api/kayit/liste"}
+AGDAN_OKUR = {"/", "/isaret.js", "/bosluk.js", "/adim.js", "/kayit.js", "/api/olaylar", "/api/sonuc"}
 ANAHTARSIZ = """<!DOCTYPE html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mermer AI</title>
 <body style="font:17px/1.5 system-ui;margin:12vh auto;max-width:24em;padding:0 20px"><h1 style="font-size:22px">Bu adres anahtarla açılır</h1>
 <p>Bilgisayarda "Telefondan" diye yazan adresi, sonundaki harflerle birlikte yazın.</p>"""
@@ -283,6 +310,12 @@ def ag_adresi(srv):
     finally:
         s.close()
     return None if ip.startswith("127.") else f"http://{ip}:{srv.server_address[1]}/{srv.anahtar}"
+
+
+# hatası olduğu gibi kullanıcıya gösterilen işlemler
+KULLANICI = {"/api/isaret": lambda v: isaretle(v), "/api/dwg": lambda v: dwg_hazirla(v.get("is")),
+             "/api/kayit/yaz": lambda v: kayit.yaz(VERI, v), "/api/kayit/ac": lambda v: kayit.ac(VERI, v.get("no")),
+             "/api/kayit/liste": lambda v: {"isler": kayit.listele(VERI, v.get("dxf_b64")), "dwg": dwg.var()}, "/api/kayit/sil": lambda v: kayit.sil(VERI, v.get("no")) or {"ok": True}}
 
 
 class H(BaseHTTPRequestHandler):
@@ -322,13 +355,13 @@ class H(BaseHTTPRequestHandler):
                 return self._json({"hata": "Bu bilgi yalnız ana bilgisayarda görünür"}, 403)
         if p == "/":
             return self._dosya(os.path.join(KOK, "app", "ui.html"), "text/html; charset=utf-8")
-        if p in ("/isaret.js", "/bosluk.js"):
+        if p in ("/isaret.js", "/bosluk.js", "/adim.js", "/kayit.js"):
             return self._dosya(os.path.join(KOK, "app", p[1:]), "text/javascript; charset=utf-8")
         if p == "/api/olaylar":
             from urllib.parse import parse_qs
             n = int(parse_qs(u.query).get("n", ["0"])[0])
             o = Durum.ork
-            return self._json({"durum": o.durum if o else "bos", "olaylar": o.olaylar[n:] if o else []})
+            return self._json({"durum": "calisiyor" if Durum.suruyor else o.durum if o else "bos", "olaylar": o.olaylar[n:] if o else []})
         if p == "/api/sonuc":
             return self._json(sonuc_json())
         if p == "/api/stok":
@@ -359,14 +392,16 @@ class H(BaseHTTPRequestHandler):
         v = json.loads(self.rfile.read(n) or b"{}")
         try:
             if p == "/api/calistir":
-                if Durum.ork and Durum.ork.durum == "calisiyor":
+                if Durum.suruyor:
                     return self._json({"hata": "Bir iş zaten çalışıyor"}, 409)
                 return self._json({"is": is_baslat(v)})
             if p == "/api/sablon":
                 return self._json(sablon_hazirla(v))
-            if p == "/api/isaret":
+            if p in KULLANICI:
                 try:
-                    return self._json(isaretle(v))
+                    return self._json(KULLANICI[p](v))
+                except kayit.Cakisma as e:
+                    return self._json({"hata": str(e), "tur": e.tur}, 409)
                 except ValueError as e:                      # kullanıcıya gösterilecek açıklama
                     return self._json({"hata": str(e)}, 400)
             if p == "/api/stok/ekle":
@@ -388,6 +423,8 @@ class H(BaseHTTPRequestHandler):
                 # İnsan onayı: düzeltilmiş spesifikasyonla ya da (Leica/DXF) bulguları kabul ederek tekrar çalıştır
                 if v.get("spec"):
                     return self._json({"is": is_baslat({"spec": v["spec"], "metin": v.get("metin", "")})})
+                if v.get("is") and v["is"] != Durum.is_id:
+                    return self._json({"hata": "Bu arada başka bir iş hazırlandı. \"Final çizimi hazırla\"ya yeniden basın"}, 409)
                 if not Durum.son_girdi:
                     return self._json({"hata": "Onaylanacak iş yok"}, 400)
                 return self._json({"is": is_baslat(Durum.son_girdi, onayli=True)})

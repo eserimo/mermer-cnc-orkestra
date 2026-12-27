@@ -239,37 +239,61 @@ def diklestir(P: list[tuple]) -> Polygon:
 
 
 # ── 4. Boşluklar (eviye / ocak) ──
+def _harf(metin: str) -> str:
+    """Küçük harf, Türkçe işaretsiz. Harf sayısı değişmez: bulunan yer özgün metinde de aynı yerdir."""
+    return "".join((c.replace("İ", "i").lower() or c)[0] for c in metin).translate(str.maketrans("ıçşöüğ", "icsoug"))
+
+
+ONDEN = r"\bonden *[:=]? *(\d+(?:[.,]\d+)?)(?: *(cm|mm)\b)?(?: +iceri\w*)?"                       # bitmiş ön kenardan kesimin ön kenarına
+KESIM_YERI = r"\bkenar +(\d+) ?[-–] ?(\d+) +(soldan|sagdan) +(\d+) +(?:dolap +(\d+)(?: +(sola|saga) +(\d+))?|ortasi\w*)"
+# virgülden sonra gelse de aynı eviyenin / ocağın devamı olan sözler
+KESIM_EKI = r"(?:[öo]nden|arkadan|alttan|[üu]stten|yer[ \t]*\d|kenar[ \t]+\d)"
+_KESIM = re.compile(r"(eviye|lavabo|ocak)\s*[:=]?\s*((?:[^\n,;]|(?<=\d),(?=\d)|[,;](?=[ \t]*" + KESIM_EKI + r"))*)", re.I)
+onden_mm = lambda m: float(m[1].replace(",", ".")) * (10 if m[2] == "cm" else 1)
+
+
 def not_bosluklari(metin: str):
-    """Ölçü notundan sırayla eviye/ocak tanımları: [{'tur','w','h','r','ad'}]."""
+    """Ölçü notundan sırayla eviye/ocak tanımları: [{'tur','w','h','r','ad'}]. Satırda anlaşılmayan söz kalırsa 'fazla'da döner:
+    yanlış yerden kesmektense sorulur."""
     from .katalog import KATALOG
     out = []
-    for m in re.finditer(r"(eviye|lavabo|ocak)\s*[:=]?\s*((?:[^\n,;]|(?<=\d),(?=\d))*)", metin or "", re.I):
+    for m in _KESIM.finditer(metin or ""):
         tur, kalan = m.group(1).lower(), m.group(2)
         if re.match(r"yok\b", kalan, re.I):
             continue
-        ks = _sade(kalan); kn = re.search(r"\bkenar (\d+) ?[-–] ?(\d+) (soldan|sagdan) (\d+) (?:dolap (\d+)(?: (sola|saga) (\d+))?|ortasi)", re.sub(r"[ \t]+", " ", ks))
+        x = _harf(kalan).replace("\t", " ")
+        def al(kalip):                            # bulunan söz okunmuş sayılır, geriye yalnız anlaşılmayanlar kalır
+            nonlocal x
+            g = re.search(kalip, x)
+            if g: x = x[:g.start()] + " " * (g.end() - g.start()) + x[g.end():]
+            return g
+        on, kn = al(ONDEN), al(KESIM_YERI)
+        y = None if kn else al(r"\byer *(\d+) *([-–+]) *(\d+)")
+        olc, r, mon = al(r"(\d{3,4}) *[x×*] *(\d{3,4})(?: *mm\b)?"), al(r"\br *(\d+(?:[.,]\d+)?)(?: *mm\b)?"), al(r"\b(alttan|ustten)\b")
+        w, h, yc = (float(olc[1]), float(olc[2]), float((r[1] if r else "10").replace(",", "."))) if olc else (None, None, 10.0)
+        if not olc:                               # ölçü yerine katalogdaki model adı
+            ad = re.sub(r"[^a-z0-9]+", "_", x).strip("_"); es = next((k for k in KATALOG if ad and (ad.startswith(k) or k.startswith(ad))), None)
+            if es:
+                w, h, yc = KATALOG[es]; al(r"[^a-z0-9]*".join(es.split("_")) if ad.startswith(es) else r"\S.*\S|\S")
+            elif not kn:
+                out.append({"tur": tur, "w": None, "h": None, "r": 10, "ad": kalan.strip()}); continue
+        while al(r"\b(?:mm|montaj\w*|takil\w*|otur\w*|kesim\w*|olcu\w*|kose\w*|yaricap\w*)\b"): pass
+        t = {"tur": tur, "montaj": mon[1] if mon else None, "yer": None, "w": w, "h": h, "r": yc, "ad": kalan.strip(), "onden": onden_mm(on) if on else None,
+             "fazla": " ".join(k for k in "".join(c if v != " " else " " for c, v in zip(kalan, x)).split() if re.search(r"\w", k))}
         if kn:                                    # kağıttaki gibi: dolabın başlangıcı ve eni, boşluk dolabın ortasında; ya da doğrudan boşluğun ortası
-            dolap = float(kn[5] or 0); orta = float(kn[4]) + dolap / 2
-            sol = kn[3] == "soldan"; kay = float(kn[7] or 0) * (0 if not kn[6] else 1 if (kn[6] == "saga") == sol else -1)
-            olc = re.search(r"(\d{3,4})\s*[x×*]\s*(\d{3,4})(?:.*?\br\s*(\d+(?:[.,]\d+)?))?", ks)
-            out.append({"tur": tur, "montaj": "alttan" if "alttan" in ks else "ustten" if "ustten" in ks else None,
-                        "kenar": (kn[1], kn[2], sol, orta + kay), "dolap": dolap, "yer": (f"{kn[1]}-{kn[2]} ", kn[3] + " ", f"{orta + kay:.0f}"),
-                        "w": float(olc[1]) if olc else None, "h": float(olc[2]) if olc else None, "r": float((olc[3] if olc and olc[3] else "10").replace(",", ".")), "ad": kalan.strip()})
-            continue
-        o = re.search(r"(\d{3,4})\s*[x×*]\s*(\d{3,4})(?:.*?\br\s*(\d+(?:[.,]\d+)?))?", kalan, re.I)
-        if o:
-            y = re.search(r"\byer\s*(\d+)\s*([-–+])\s*(\d+)", kalan, re.I)
-            m_ = kalan.lower().replace("ü", "u")
-            out.append({"tur": tur, "montaj": "alttan" if "alttan" in m_ else "ustten" if "ustten" in m_ else None, "yer": (y.group(1), "+" if y.group(2) == "+" else "-", y.group(3)) if y else None, "w": float(o.group(1)), "h": float(o.group(2)),
-                        "r": float((o.group(3) or "10").replace(",", ".")), "ad": kalan.strip()})
-            continue
-        anahtar = re.sub(r"[^a-z0-9]+", "_", kalan.lower().replace("ı", "i")).strip("_")
-        es = next((k for k in KATALOG if anahtar and (anahtar.startswith(k) or k.startswith(anahtar))), None)
-        if es:
-            w, h, r = KATALOG[es]; out.append({"tur": tur, "w": w, "h": h, "r": r, "ad": es})
-        else:
-            out.append({"tur": tur, "w": None, "h": None, "r": 10, "ad": kalan.strip()})
+            dolap = float(kn[5] or 0); sol = kn[3] == "soldan"
+            orta = float(kn[4]) + dolap / 2 + float(kn[7] or 0) * (0 if not kn[6] else 1 if (kn[6] == "saga") == sol else -1)
+            t |= {"kenar": (kn[1], kn[2], sol, orta), "dolap": dolap, "yer": (f"{kn[1]}-{kn[2]} ", kn[3] + " ", f"{orta:.0f}")}
+        elif y:
+            t["yer"] = (y[1], "+" if y[2] == "+" else "-", y[3])
+        out.append(t)
     return out
+
+
+def sahipsiz_onden(metin: str) -> list[str]:
+    """Hiçbir eviye / ocak satırına bağlı olmayan 'önden 50' yazıları."""
+    x, dolu = _harf(metin or "").replace("\t", " "), [m.span() for m in _KESIM.finditer(metin or "")]
+    return [metin[m.start():m.end()] for m in re.finditer(ONDEN, x) if not any(a <= m.start() < b for a, b in dolu)]
 
 
 def yuvarlak_dikdortgen(cx, cy, w, h, r, aci=0.0):
@@ -314,6 +338,7 @@ def is_adi(metin: str) -> str:
 # ── 5. Kenar türleri ve paylar (iki projeden: İntema + Esma Hanım) ──
 # Alınlı (45° gönye, çizimde kırmızı "45" katmanı) ön kenar: ölçünün ON_TASMA mm dışına taşar.
 # Duvar kenarı: montaj payı kadar içeri çekilir; payı kenar uzadıkça artar (≈ 2 mm + 1 mm / 1,3 m).
+UZUN_PARCA = r"\buzun\s*parca\s*[:=]?\s*(?:(\d{2,3}(?:[.,]\d+)?)\s*cm\b|(\d{3,4})(?:\s*mm)?\b(?![.,]\d))"      # birimsizse mm
 VARSAYILAN_AYAR = {"acik_uc": None, "uzatma": [], "dik_uc": [], "duvar_payi": None, "kalinlik_dus": 0.0, "kesik_sol": [], "kesik_alt": [], "pencere_sol": [], "davlumbaz_sol": None, "kenar_alin": [], "ayak": [], "ek_tezgah": [], "cila": [], "duvar_cizgi": [], "panel_mm": 0, "davlumbaz": None, "davlumbaz_eksik": False, "davlumbaz_kay": 0.0, "davlumbaz_ust": 500.0, "tas": "", "kalinlik_mm": None, "eviye_montaj": None, "panel_yok": [], "pencere": [], "kesik": [], "panel_h": {}, "panel_not_hatasi": [], "panel_boy": {}, "kenar_tasma": [], "serit_mm": None, "ek_serit": [], "uzun_parca": None, "tasma_hatasi": [], "arka_belli": False, "tasma_belli": False, "alin_kenar": None, "alin_mm": 40, "gonye_payi": 2, "cita_mm": 40, "on_tasma": 10, "plaka": None}
 
 
@@ -516,8 +541,8 @@ def not_ayarlari(metin: str) -> dict:
     for m in re.finditer(r"ek[ \t]*parca[^\n]*", t):
         if not re.match(r"ek[ \t]*parca[ \t]*[:=]?[ \t]*(\d+[ \t]*adet[ \t]*)?\d{2,4}[ \t]*[x×*][ \t]*\d", m.group(0)):
             ay["panel_not_hatasi"].append(f"Notta '{m.group(0).strip()}' okunamadı; 'ek parça 880x70' ya da 'ek parça 2 adet 880x70' gibi yazın")
-    m = re.search(r"uzun\s*parca\s*(\d{3,4})", t)
-    if m: ay["uzun_parca"] = float(m.group(1))
+    m = re.search(UZUN_PARCA, t)
+    if m: ay["uzun_parca"] = float(m.group(1).replace(",", ".")) * 10 if m.group(1) else float(m.group(2))
     m = re.search(r"on\s*tasma\s*(\d+)(?!\d|[ \t]*[-–][ \t]*\d)", t)
     if m: ay["on_tasma"] = float(m.group(1)); ay["tasma_belli"] = True
     m = re.search(r"plaka\s*(\d{3,4})\s*[x×*]\s*(\d{3,4})", t)

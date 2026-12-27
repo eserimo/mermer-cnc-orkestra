@@ -33,6 +33,7 @@ class LeicaOlcu:
     teta: float = 0.0                                     # ölçünün ana eksen açısı (derece)
     bekleyen: list = field(default_factory=list)          # yeri belli, ölçüsü yazılmamış boşluklar: (tür, dolap yan çizgileri, orta)
     cizgiler: list = field(default_factory=list)          # dosyadaki ölçüm çizgileri (önizleme için, mm)
+    engel: list = field(default_factory=list)             # notta anlaşılmayan söz: düzeltilmeden, onayla da geçilmez
 
 
 def leica_mi(path: str) -> bool:
@@ -214,6 +215,11 @@ def kenarlari_uygula(L: LeicaOlcu, metin: str) -> list[tuple]:
 
 
 DUVAR_PAYI, UC_PAYI, EVIYE_ON = 5.0, 2.0, 105.0     # mimarın lazer noktaları üstündeki planlarından okundu (mm)
+
+
+def serit_eni(ay) -> float:
+    """Alın şeridinin eni: notta yazan; yoksa taş kalınlığı; o da yoksa 40 mm."""
+    return ay.get("serit_mm") or (not ay.get("alin_belli") and ay.get("kalinlik_mm")) or (ay.get("alin_mm", 40) + (ay.get("gonye_payi", 2) if ay.get("alin_belli") else 0))
 
 
 def _duvar_payi(kenarlar, i, nok, pay=None):
@@ -483,7 +489,7 @@ def aksesuarlar(L: LeicaOlcu, max_boy: float):
         alin += [(s.length, f"E{j} {ad} ({s.length:.0f})") for ad, s in ek_tezgah(t)[1]]
     onde += [("alin", w, h, "Ayak" + (f" {x}-{y}" if x else "") + " (üstü 45° gönye)") for x, y, w, h in ay.get("ayak") or ()]
     # Mimar alını kenar kenar değil plaka boyunda şerit keser; kenarlar bu şeritlerden çıkar. Eni taş kalınlığıdır.
-    boy = max_boy; en = ay.get("serit_mm") or (not ay.get("alin_belli") and ay.get("kalinlik_mm")) or (ay.get("alin_mm", 40) + (ay.get("gonye_payi", 2) if ay.get("alin_belli") else 0))
+    boy = max_boy; en = serit_eni(ay)
     is_ = []
     for u, ad in alin:
         n = max(1, math.ceil(u / boy)); is_ += [(u / n, ad + (f" {j + 1}/{n}" if n > 1 else "")) for j in range(n)]
@@ -531,7 +537,14 @@ def bosluklari_yerlestir(L: LeicaOlcu, metin: str) -> list[tuple]:
         for y in K.referans_yuvalari([r for r in L.referanslar if r["tezgah"] == k], t):
             y["tezgah"] = k; yuvalar.append(y)
     yerli, tanimlar = [t for t in tanimlar if t.get("yer")], [t for t in tanimlar if not t.get("yer")]
+    for y in K.sahipsiz_onden(metin):
+        L.engel.append(f"'{y}' hangi kesim için? Eviye ya da ocak satırının sonuna yazın, ör. ocak 560x490 r5 yer 8-9 önden 50")
+    def anlasildi(t):                                 # anlaşılmayan söz varken kesim açılmaz, onayla da geçilmez
+        if t.get("fazla"): L.engel.append(f"{t['tur'].capitalize()}: '{t['fazla']}' anlaşılmadı, kesim açılmadı. Düzeltin ya da silin; açıklamaysa önüne # koyun")
+        return not t.get("fazla")
+    onu = lambda t: f", önden {t['onden']:g} mm" if t.get("onden") is not None else ""
     for t in yerli:
+        if not anlasildi(t): continue
         s = _yere_koy(L, t)
         if s is None:
             L.sorular.append({"soru": f"{t['tur'].capitalize()} kesim ölçüsü? (" + (f"{t['dolap']:.0f} mm dolap, " if t["dolap"] else "") + "yeri belli)", "oneri": f"{t['tur']} 760x440 r15 " + t["ad"][t["ad"].lower().find("kenar"):]})
@@ -540,24 +553,31 @@ def bosluklari_yerlestir(L: LeicaOlcu, metin: str) -> list[tuple]:
             bul.append(("kritik", s)); continue
         g, k = s
         L.tezgahlar[k] = L.tezgahlar[k].difference(g); L.bosluklar.append((g, t))
-        bul.append(("bilgi", f"{t['tur'].capitalize()} {t['w']:.0f}×{t['h']:.0f} R{t['r']:g}: {t['yer'][0]}{t['yer'][1]}{t['yer'][2]} yerine konuldu"))
+        bul.append(("bilgi", f"{t['tur'].capitalize()} {t['w']:.0f}×{t['h']:.0f} R{t['r']:g}: {t['yer'][0]}{t['yer'][1]}{t['yer'][2]} yerine konuldu{onu(t)}"))
         yuvalar = [y for y in yuvalar if not Point(y["merkez"]).within(g)]
     for y, t in zip(yuvalar, tanimlar):
+        if not anlasildi(t): continue
         if not t["w"]:
             bul.append(("kritik", f"{t['tur'].capitalize()} '{t['ad']}' ölçüsü bilinmiyor; nokta {y['refler'][0]}–{y['refler'][1]} arası boş bırakıldı"))
             continue
         tez = L.tezgahlar[y["tezgah"]]
-        g = K.yuvarlak_dikdortgen(*y["merkez"], t["w"], t["h"], min(t["r"], t["h"] / 2 - 1), y["aci"])
-        if not tez.buffer(-40).contains(g):
+        if t.get("onden") is not None:                # derinliği elle verilmiş: iki işaretin ortası, yazılan mesafede
+            t["yer"] = (y["refler"][0], "-", y["refler"][1]); s = _yere_koy(L, t)
+            if isinstance(s, str):
+                bul.append(("kritik", s)); continue
+            g = s[0]
+        else:
+            g = K.yuvarlak_dikdortgen(*y["merkez"], t["w"], t["h"], min(t["r"], t["h"] / 2 - 1), y["aci"])
+        if not tez.buffer(-39.5 if t.get("onden") is not None else -40).contains(g):
             bul.append(("kritik", f"{t['tur'].capitalize()} {t['w']:.0f}×{t['h']:.0f} nokta {y['refler'][0]}–{y['refler'][1]} arasına sığmıyor (kenara 40 mm'den yakın)"))
             continue
         L.tezgahlar[y["tezgah"]] = tez.difference(g)
         L.bosluklar.append((g, t))
-        bul.append(("bilgi", f"{t['tur'].capitalize()} {t['w']:.0f}×{t['h']:.0f} R{t['r']:g}: nokta {y['refler'][0]}–{y['refler'][1]} işaretlerinin ortasına yerleştirildi"))
+        bul.append(("bilgi", f"{t['tur'].capitalize()} {t['w']:.0f}×{t['h']:.0f} R{t['r']:g}: nokta {y['refler'][0]}–{y['refler'][1]} işaretlerinin ortasına yerleştirildi{onu(t)}"))
     for y in yuvalar[len(tanimlar):]:
         bul.append(("kritik", f"Nokta {y['refler'][0]}–{y['refler'][1]} arası {y['genislik']:.0f} mm işaretlenmiş ama notta eviye/ocak yok — boşluk açılmadı"))
     for t in tanimlar[len(yuvalar):]:
-        bul.append(("kritik", f"Notta {t['tur']} var ama ölçüde yeri işaretlenmemiş — yerini teyit edin"))
+        if anlasildi(t): bul.append(("kritik", f"Notta {t['tur']} var ama ölçüde yeri işaretlenmemiş — yerini teyit edin"))
     eviye, ocak = K.bosluk_belirtilmis(metin)
     if not eviye and not ocak:
         cift = _isaret_cifti(L)
@@ -570,6 +590,7 @@ def bosluklari_yerlestir(L: LeicaOlcu, metin: str) -> list[tuple]:
         bul.append(("kritik", f"Notta {ad} geçmiyor; varsa ölçüsünü ve yerini, yoksa '{ad} yok' yazın"))
     from shapely.ops import unary_union
     L.kontur = unary_union(L.tezgahlar) if len(L.tezgahlar) > 1 else L.tezgahlar[0]
+    bul += [("kritik", m) for m in L.engel]
     L.bulgular += bul
     return bul
 
@@ -600,7 +621,7 @@ def sablon(L: LeicaOlcu) -> str:
                                for y in K.referans_yuvalari([r for r in L.referanslar if r["tezgah"] == k], t)]
     ip = lambda bas, l: f"{bas}: {', '.join(l)}" if l else ""
     satir = [("İş adı: ", ""),
-             ("eviye ___x___ r___ yer ___", ((ip("işaretli yer", yer) + " (eviye mi ocak mı, siz seçin)" if yer else "") or "yer 8-9 = iki nokta ortası, yer 32+606 = 32'den 606 mm") + "; sonuna alttan ya da üstten yazın"),
+             ("eviye ___x___ r___ yer ___", ((ip("işaretli yer", yer) + " (eviye mi ocak mı, siz seçin)" if yer else "") or "yer 8-9 = iki nokta ortası, yer 32+606 = 32'den 606 mm") + "; sonuna alttan ya da üstten yazın; ön kenardan mesafesi belliyse 'önden 50' ekleyin"),
              ("ocak ___x___ r___ yer ___", "yoksa satırı 'ocak yok' yapın")]
     if grup:
         satir.append(("işaret noktaları: ___", f"şüpheli: {', '.join(grup)}; gerçek oyuksa 'kenar noktaları: ...' yazın"))
@@ -653,7 +674,8 @@ def _kol(poly, m, d):
 
 def _yere_koy(L: LeicaOlcu, t: dict):
     """Notta yeri verilen boşluk: 'yer 15-16' iki noktanın ortası, 'yer 4+700' 4 numaradan kenar boyunca 700 mm.
-    Derinlikte mimar kuralı: ocak ve üstten eviye ortada; öbür eviye önden en çok 105 mm."""
+    Derinlikte notta 'önden 50' yazıyorsa o; yazmıyorsa mimar kuralı: ocak ve üstten eviye ortada, öbür eviye önden en çok 105 mm.
+    Ön kenar: notta adı geçen kenar açıktaysa o (yarımadada iki yan da açıktır), duvardaysa karşısındaki açık kenar."""
     from . import leica_kural as K, mimar as M
     if t.get("kenar"):
         r = _kenar_yeri(L, *t["kenar"])
@@ -724,7 +746,8 @@ def _bosluk_koy(L, t, k, e, m, yazi, kenarda, yon=None):
     uz = lambda c: min((l.distance(Point(c)) for l in on_kenar), default=0)
     on, arka = (c0, c1) if uz(c0) <= uz(c1) else (c1, c0)
     ileri = lambda c: (c[1] - m[1]) * e.d[0] - (c[0] - m[0]) * e.d[1]                       # kenardan içeri uzaklık
-    if kenarda and e.on and min(ileri(c0), ileri(c1)) < -400:
+    if e.on and uz(arka) < 2: on, arka = sorted((c0, c1), key=ileri)                          # yarımada: iki yan da açık, ön adı geçen kenardır
+    if kose := kenarda and e.on and min(ileri(c0), ileri(c1)) < -400:
         # köşe: kenarın hizasında taş bitmiyor, kesit öbür kol boyunca uzanıyor; dolabın önü yine bu kenarın uzantısıdır
         i = next(i for i, x in enumerate(L.konturlar[k].kenarlar) if x is e); pay = L.paylar[k][i] if L.paylar[k] else 0.0
         on, arka = (m[0] + e.d[1] * pay, m[1] - e.d[0] * pay), max(c0, c1, key=ileri)
@@ -733,11 +756,18 @@ def _bosluk_koy(L, t, k, e, m, yazi, kenarda, yon=None):
     if not t["w"]:                                    # ölçüsü yazılmamış: kesim açılmaz, dolabın iki yanı kesik çizgiyle gösterilir
         yan = [((on[0] + d[0] * s, on[1] + d[1] * s), (arka[0] + d[0] * s, arka[1] + d[1] * s)) for s in (-(t["dolap"] or 600) / 2, (t["dolap"] or 600) / 2)]      # dolap eni de yoksa 60 cm'lik yer gösterilir
         L.bekleyen.append((t["tur"], yan, ((on[0] + arka[0]) / 2, (on[1] + arka[1]) / 2))); return None
-    orta = (der - t["h"]) / 2
-    once = (orta if t["tur"] == "ocak" or t.get("montaj") == "ustten" else min(orta, EVIYE_ON)) + t["h"] / 2
+    orta = (der - t["h"]) / 2; once = t.get("onden")
+    if once is None: once = orta if t["tur"] == "ocak" or t.get("montaj") == "ustten" else min(orta, EVIYE_ON)
+    elif not kose and uz(on) > 2: return f"{t['tur'].capitalize()}: {yazi} önünde açık kenar yok, 'önden {once:g}' ölçülemedi"
+    else: yazi += f", önden {once:g} mm"
+    # ön kenar kesime tam paralel değilse 'önden' en yakın köşeden ölçülür: yazılan değer taşta kalan en dar yerdir
+    sin = min((abs((l.coords[1][0] - l.coords[0][0]) * d[1] - (l.coords[1][1] - l.coords[0][1]) * d[0]) / l.length for l in on_kenar if l.length > 100 and l.distance(Point(on)) < 2), default=0.0)
+    sin = 0.0 if kose or sin > math.sin(math.radians(10)) else sin; kos = math.sqrt(1 - sin * sin)
+    if t.get("onden") is not None: once = (once + sin * t["w"] / 2) / kos
+    t.update(on_mm=once * kos - sin * t["w"] / 2, on_yeri=on, on_adlar=e.adlar if kose else None); once += t["h"] / 2
     g = K.yuvarlak_dikdortgen(on[0] + u[0] * once, on[1] + u[1] * once, t["w"], t["h"], min(t["r"], t["h"] / 2 - 1),
                               math.degrees(math.atan2(d[1], d[0])))
-    if not L.tezgahlar[k].buffer(-40).contains(g):
+    if not L.tezgahlar[k].buffer(-39.5 if t.get("onden") is not None else -40).contains(g):     # elle yazılan tam 40 mm geçerli
         return f"{t['tur'].capitalize()} {t['w']:.0f}×{t['h']:.0f} {yazi} yerine sığmıyor (kenara ya da başka boşluğa 40 mm'den yakın)"
     return g, k
 
@@ -988,10 +1018,31 @@ def _nokta_kenar(m, a, b):
     return LineString([a, b]).distance(Point(m))
 
 
+def _kollar(L: LeicaOlcu, k: int, W: float, H: float):
+    """Tezgahın düz kolları ve her kolun plakaya sığan parçaları: [(kol, parçalar, ekler)], köşe ekleri, boşluklar, eksen."""
+    from . import mimar as M
+    from .leica_kural import baskin_aci
+    t0, teta = L.tezgahlar[k], baskin_aci(L.ham[k][0]); delik = [Polygon(r) for r in t0.interiors]
+    ps, ek = M.koseden_bol(L.konturlar[k], L.paylar[k], Polygon(t0.exterior))
+    return [(p, *M.uzunu_bol(p, delik, W, H, teta, (L.ayar or {}).get("uzun_parca"))) for p in ps], ek, delik, teta
+
+
+def uzun_kollar(L: LeicaOlcu, W: float, H: float) -> list[dict]:
+    """Tek parça çıkmayan kollar ve bölündükleri boylar (mm), uzun parça önde. Bölünemeyen tezgah atlanır: nedenini tasarla söyler."""
+    from shapely import affinity
+    def boy(g, teta): x0, y0, x1, y1 = affinity.rotate(g, -teta, origin=(0, 0)).bounds; return max(x1 - x0, y1 - y0)
+    out = []
+    for k in range(len(L.tezgahlar)):
+        if not (k < len(L.konturlar) and L.konturlar[k] is not None and L.paylar and L.paylar[k]): continue
+        try: kollar, _, _, teta = _kollar(L, k, W, H)
+        except ValueError: continue
+        out += [{"boy": boy(p, teta), "parcalar": sorted((boy(q, teta) for q in qs), reverse=True)} for p, qs, _ in kollar if len(qs) > 1]
+    return out
+
+
 def tasarla(L: LeicaOlcu, W: float, H: float):
     """Her tezgahı plakaya sığacak şekilde böler. Döner: (parçalar, toplam ek, ek çizgisi parçaları)."""
     from .bolme import bol
-    from .leica_kural import baskin_aci
     from shapely.geometry import LineString
     from shapely import affinity
     parcalar, toplam, segler = [], 0.0, []
@@ -999,16 +1050,12 @@ def tasarla(L: LeicaOlcu, W: float, H: float):
     for k, t0 in enumerate(L.tezgahlar):
         ko = L.konturlar[k] if k < len(L.konturlar) else None
         if ko is not None and getattr(L, "paylar", None) and L.paylar[k]:
-            from . import mimar as M
-            from .leica_kural import baskin_aci
-            delik = [Polygon(r) for r in t0.interiors]
-            ps, ek = M.koseden_bol(ko, L.paylar[k], Polygon(t0.exterior))
-            for p in ps:
-                qs, es = M.uzunu_bol(p, delik, W, H, baskin_aci(L.ham[k][0]), (L.ayar or {}).get("uzun_parca"))
+            kollar, ek, delik, teta = _kollar(L, k, W, H)
+            for _, qs, es in kollar:
                 for q in qs:
                     for d in delik:
                         q = q.difference(d)
-                    parcalar.append(q); L.parca_teta.append(baskin_aci(L.ham[k][0]))
+                    parcalar.append(q); L.parca_teta.append(teta)
                 ek += es
             for e in ek:                       # ek çizgisi boşluğun üstünden geçmemeli
                 if any(e.distance(d) < 40 for d in delik):

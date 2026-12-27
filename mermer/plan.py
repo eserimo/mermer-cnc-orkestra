@@ -1,15 +1,13 @@
 """Ölçülü çalışma çizimi (DXF): mimarın AutoCAD düzeni ve katman adlarıyla.
 
 Mimarın altı dosyasında da katmanlar aynı: 0 kontur ve yazı, 45 alınlı kenar (kırmızı), APC cilalı kenar, BOUNDARY,
-DIMENS ölçü, HIDDEN kesik çizgi, LEICA_3DDISTO_* ham ölçüm. Çizim ham lazer noktalarının üstüne, aynı koordinatta yapılır.
-ODA File Converter kuruluysa aynı çizim DWG olarak da yazılır."""
+DIMENS ölçü, HIDDEN kesik çizgi, LEICA_3DDISTO_* ham ölçüm. Çizim ham lazer noktalarının üstüne, aynı koordinatta yapılır."""
 from __future__ import annotations
-import datetime, math, os
+import datetime, math
 import ezdxf
 from ezdxf.enums import TextEntityAlignment
 from shapely.geometry import LineString, Point, Polygon
 
-ODA_MAC = "/Applications/ODAFileConverter.app/Contents/MacOS/ODAFileConverter"
 KATMANLAR = (("45", 1, "CONTINUOUS"), ("APC", 142, "CONTINUOUS"), ("BOUNDARY", 80, "CONTINUOUS"), ("DIMENS", 36, "CONTINUOUS"),
              ("HIDDEN", 7, "HIDDEN"), ("LEICA_3DDISTO_2D", 251, "CONTINUOUS"), ("LEICA_3DDISTO_ID", 1, "CONTINUOUS"),
              ("LEICA_3DDISTO_POINT_ENTITY", 6, "CONTINUOUS"))
@@ -50,12 +48,13 @@ def plan_ciz(kontur, parcalar, ek_cizgileri, noktalar, numaralar, yol_dxf, basli
             _olcu_ciz(msp, a, b, -110 if ccw else 110)
         for r in t.interiors:
             g = Polygon(r); msp.add_lwpolyline(list(r.coords)[:-1], close=True, dxfattribs={"layer": "0"})
-            _bosluk_olcusu(msp, t, g, alin)
+            onu = min((b["on_yeri"] for b in ayar.get("bosluklar", []) if b.get("on_yeri")), key=lambda p: g.distance(Point(p)), default=None)
+            _bosluk_olcusu(msp, t, g, alin, onu)
             c = g.centroid; w, h = _olcu(g)
             if ayar.get("eviye_montaj") and any(b["tur"] != "ocak" and abs(b["w"] - w) < 3 and abs(b["h"] - h) < 3 for b in ayar.get("bosluklar", [])):
                 yaz(ayar["eviye_montaj"].upper().replace("USTTEN", "ÜSTTEN"), 40, (c.x - 100, c.y - 90))
                 if ayar["eviye_montaj"] == "alttan":
-                    _musluk(msp, t, g, alin)
+                    _musluk(msp, t, g, alin, onu)
     for tur, yan, orta in bekleyen or ():             # ölçüsü beklenen eviye/ocak: dolabın yanları kesik çizgi
         for a, b in yan:
             msp.add_line(a, b, dxfattribs={"layer": "HIDDEN"})
@@ -79,8 +78,9 @@ def plan_ciz(kontur, parcalar, ek_cizgileri, noktalar, numaralar, yol_dxf, basli
     return doc
 
 
-def _kesit(t, g, alin):
-    """Boşluğun ortasından, en yakın ön kenara dik kesit: (ön kenar noktası, boşluk ön, boşluk arka, arka kenar noktası, birim yön)."""
+def _kesit(t, g, alin, onu=None):
+    """Boşluğun ortasından, en yakın ön kenara dik kesit: (ön kenar noktası, boşluk ön, boşluk arka, arka kenar noktası, birim yön).
+    İki yan da açıksa (yarımada) ön, motorun ön saydığı yandır (onu)."""
     c = g.centroid
     if not alin:
         return None
@@ -90,14 +90,14 @@ def _kesit(t, g, alin):
         kes = LineString([(c.x - u[0] * 3000, c.y - u[1] * 3000), (c.x + u[0] * 3000, c.y + u[1] * 3000)])
         dis = min((s for s in getattr(kes.intersection(Polygon(t.exterior)), "geoms", [kes.intersection(Polygon(t.exterior))])), key=lambda s: s.distance(c))
         for on, arka in ((dis.coords[0], dis.coords[-1]), (dis.coords[-1], dis.coords[0])):
-            if min(l.distance(Point(on)) for l in alin) < 1 and (en is None or math.dist(on, arka) < math.dist(en[0], en[3])):
+            if min(l.distance(Point(on)) for l in alin) < 1 and (en is None or (fark := math.dist(on, arka) - math.dist(en[0], en[3])) < -1e-6 or (onu and fark < 1e-6 and math.dist(on, onu) < math.dist(en[0], onu))):
                 i = kes.intersection(g); p = sorted((i.coords[0], i.coords[-1]), key=lambda q: math.dist(q, on)); d = math.dist(on, arka)
                 en = (on, p[0], p[1], arka, ((arka[0] - on[0]) / d, (arka[1] - on[1]) / d))
     return en
 
 
-def _bosluk_olcusu(msp, t, g, alin):
-    k = _kesit(t, g, alin)
+def _bosluk_olcusu(msp, t, g, alin, onu=None):
+    k = _kesit(t, g, alin, onu)
     if k:
         on, a, b, arka, u = k; w, h = _olcu(g); d = math.dist(a, b); en = h if abs(d - w) < abs(d - h) else w
         for p, q in ((on, a), (a, b), (b, arka)):
@@ -106,8 +106,8 @@ def _bosluk_olcusu(msp, t, g, alin):
         _olcu_ciz(msp, (y[0] - s[0] * en / 2, y[1] - s[1] * en / 2), (y[0] + s[0] * en / 2, y[1] + s[1] * en / 2), 1)
 
 
-def _musluk(msp, t, g, alin):
-    k = _kesit(t, g, alin)
+def _musluk(msp, t, g, alin, onu=None):
+    k = _kesit(t, g, alin, onu)
     if k:
         _, _, b, arka, u = k; m = (b[0] + u[0] * MUSLUK_ARA, b[1] + u[1] * MUSLUK_ARA)
         if math.dist(b, arka) > MUSLUK_ARA + MUSLUK_R + 10:
@@ -123,15 +123,3 @@ def _cizgi(kontur, eks, v):
     from shapely.geometry import LineString
     x0, y0, x1, y1 = kontur.bounds
     return LineString([(v, y0 - 10), (v, y1 + 10)] if eks == "x" else [(x0 - 10, v), (x1 + 10, v)])
-
-
-def dwg_yaz(dxf_yolu: str) -> str | None:
-    """ODA File Converter varsa DXF'i DWG'ye çevirir; yoksa None."""
-    from ezdxf.addons import odafc
-    if os.path.exists(ODA_MAC):
-        ezdxf.options.set("odafc-addon", "unix_exec_path", ODA_MAC)
-    if not odafc.is_installed():
-        return None
-    dwg = os.path.splitext(dxf_yolu)[0] + ".dwg"
-    odafc.export_dwg(ezdxf.readfile(dxf_yolu), dwg, version="R2018", replace=True)
-    return dwg

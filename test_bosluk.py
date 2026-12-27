@@ -12,7 +12,7 @@ const bos = new Proxy(function () {}, {get: (t, k) => k === Symbol.toPrimitive ?
 const yazi = m => { global.uyari.push(m) }; global.uyari = [];
 Object.assign(global, {$: () => bos, document: bos, localStorage: bos, addEventListener: () => {}, esc: String, api: null, bos});
 const g = JSON.parse(fs.readFileSync(0, "utf8"));
-vm.runInThisContext(fs.readFileSync("app/isaret.js", "utf8") + "\\n" + fs.readFileSync("app/bosluk.js", "utf8") + "\\n" + g.kod.replace(/^/, "global.__s = (async g => {") + "})", {filename: "ekran.js"});
+vm.runInThisContext(fs.readFileSync("app/isaret.js", "utf8") + "\\n" + fs.readFileSync("app/bosluk.js", "utf8") + "\\n" + fs.readFileSync("app/adim.js", "utf8") + "\\n" + fs.readFileSync("app/kayit.js", "utf8") + "\\n" + g.kod.replace(/^/, "global.__s = (async g => {") + "})", {filename: "ekran.js"});
 global.__s(g).then(s => console.log(JSON.stringify(s)));
 """
 

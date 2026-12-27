@@ -160,7 +160,7 @@ class TasarimAjani(Ajan):
         if b.leica is not None:
             from .leica import tasarla, aksesuarlar, paneller, ek_tezgah
             from .model import Part, ALIN, SUPURGELIK, YAN_PANEL
-            from .plan import plan_ciz, dwg_yaz
+            from .plan import plan_ciz
             from shapely.geometry import Polygon as _P, LineString
             sl = max(b.stok, key=lambda s: s.w * s.h)
             parcalar, ek_top, cizgiler = tasarla(b.leica, sl.w - 2 * b.trim, sl.h - 2 * b.trim)
@@ -202,11 +202,6 @@ class TasarimAjani(Ajan):
             plan_ciz(b.leica.kontur, kayit, cizgiler, b.leica.noktalar, b.leica.numaralar, plan, b.spec.get("proje", ""),
                      kenarlar=b.leica.kenarlar, ayar={**b.leica.ayar, "bosluklar": [t for _, t in b.leica.bosluklar]}, cizgiler=b.leica.cizgiler, bekleyen=b.leica.bekleyen)
             b.dosyalar_plan = [plan]
-            dwg = dwg_yaz(plan)
-            if dwg:
-                b.dosyalar_plan.append(dwg)
-            else:
-                b.sorunlar.append(Sorun("bilgi", self.ad, "DWG yazılmadı: ODA File Converter kurulu değil. tezgah_plani.dxf AutoCAD'de açılıp DWG kaydedilebilir."))
             n_ek = len(b.leica.ayar.get("ek_tezgah") or ()); n_t = len(parcalar) + n_ek
             self.bilgi(f"{len(b.leica.tezgahlar) + n_ek} tezgah {n_t} parçaya bölündü, {len(b.parts) - n_t} alın/çıta şeridi eklendi, toplam ek {ek_top:.0f} mm; plan çizimi hazır")
             return

@@ -30,7 +30,7 @@ def test_anahtarsiz_girilmez(iste):
 
 def test_anahtarla_yalniz_cizim(iste):
     s, _, h = iste("GET", "/" + iste.anahtar.upper()); assert s == 302 and "HttpOnly" in h["Set-Cookie"]; c = h["Set-Cookie"].split(";")[0]
-    for yol in ("/", "/isaret.js", "/bosluk.js", "/api/olaylar?n=0", "/api/sonuc", "/dosya/isler/IS-1/a.dxf"): assert iste("GET", yol, cerez=c)[0] == 200, yol
+    for yol in ("/", "/isaret.js", "/bosluk.js", "/adim.js", "/api/olaylar?n=0", "/api/sonuc", "/dosya/isler/IS-1/a.dxf"): assert iste("GET", yol, cerez=c)[0] == 200, yol
     for yol in ("/api/stok", "/api/ayar", "/api/kuyruk", "/dosya/stok.json", "/dosya/ag_anahtari.txt", "/dosya/isler/../stok.json", "/dosya/isler2/b.txt", "/dosya/..%2f..%2fetc/hosts"): assert iste("GET", yol, cerez=c)[0] == 403, yol
     for yol in ("/api/gonder", "/api/ayar", "/api/stok/ekle", "/api/stok/sil"): assert iste("POST", yol, {}, cerez=c)[0] == 403, yol
     assert iste("POST", "/api/isaret", {"metin": ""}, cerez=c)[0] == 400          # girdi, yalnız DXF eksik

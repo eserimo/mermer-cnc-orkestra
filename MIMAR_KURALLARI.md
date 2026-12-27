@@ -73,6 +73,8 @@ Katmanlar altı dosyada da aynı; `tezgah_plani.dxf` bu düzende yazılır:
 ## 6. Boşluklar
 - **Alttan eviye:** ön kenardan 105 mm (Marmaris 104,7, Lavin 105,3, İntema 114,9). Arkasında, planda, ortası 54 mm geride Ø35 musluk deliği.
 - **Üstten eviye ve ocak:** derinlikte ortada.
+- **Kural uymuyorsa:** satırın sonuna `önden 50` yazılır (bitmiş ön kenardan kesime, mm). Geniş yarımadada ocak ortaya değil kenara yakın istenebilir.
+- **Anlaşılmayan söz:** eviye / ocak satırında okunamayan söz kalırsa kesim açılmaz, onayla da geçilmez. Açıklama `#` sonrasına yazılır.
 - **İntema:** eviye 684×384, alttan montaj; iki referans noktasının ortasında, derinlikte merkezden 17 mm öne kaymış.
 - **Esma:**
   - granit gömme eviye 864×503 R17,5, önden ve arkadan 99 mm

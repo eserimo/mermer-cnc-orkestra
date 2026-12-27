@@ -396,7 +396,7 @@ def uzunu_bol(p: Polygon, bosluklar: list, W: float, H: float, teta: float, boy:
     yatay = x1 - x0 >= y1 - y0
     a, b = (x0, x1) if yatay else (y0, y1)
     L = b - a
-    hedef = min(boy, uzun) if boy else uzun - UZUN_PAY
+    hedef = min(boy, uzun - 0.01) if boy else uzun - UZUN_PAY      # tam plaka boyu istenirse yuvarlama yüzünden bir daha bölünmesin
     if L <= uzun:
         raise ValueError(f"{x1 - x0:.0f}x{y1 - y0:.0f} mm parça plakaya sığmıyor")
     if not boy and L - hedef < 400:                              # çok kısa kalan parça bırakma
