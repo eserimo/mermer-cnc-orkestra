@@ -1,6 +1,6 @@
 """Yerel uygulama sunucusu: arayüz (ui.html) + JSON API. Masaüstü penceresi bunun üstünde açılır."""
 from __future__ import annotations
-import base64, contextlib, json, mimetypes, os, sys, tempfile, threading, time
+import base64, contextlib, hmac, json, mimetypes, os, secrets, socket, sys, tempfile, threading, time
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, unquote
 
@@ -255,8 +255,34 @@ def plaka_ekle(v):
     return kayit
 
 
-# Wi-Fi'den (MERMER_AG=1) gelen cihaz yalnız çizim hazırlar; ayar, stok ve CNC'ye gönderme bu bilgisayarda kalır
+# Wi-Fi'den (MERMER_AG=1) gelen cihaz anahtarlı adresle girer ve yalnız çizim hazırlar; ayar, stok ve CNC'ye gönderme bu bilgisayarda kalır
 AGDAN_ACIK = {"/api/calistir", "/api/sablon", "/api/isaret", "/api/onayla"}
+AGDAN_OKUR = {"/", "/isaret.js", "/bosluk.js", "/api/olaylar", "/api/sonuc"}
+ANAHTARSIZ = """<!DOCTYPE html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mermer AI</title>
+<body style="font:17px/1.5 system-ui;margin:12vh auto;max-width:24em;padding:0 20px"><h1 style="font-size:22px">Bu adres anahtarla açılır</h1>
+<p>Bilgisayarda "Telefondan" diye yazan adresi, sonundaki harflerle birlikte yazın.</p>"""
+
+
+def ag_anahtari():
+    """Wi-Fi adresinin sonundaki anahtar. Bir kez üretilir; veri/ag_anahtari.txt silinirse yenisi verilir."""
+    yol = os.path.join(VERI, "ag_anahtari.txt")
+    a = open(yol).read().strip() if os.path.exists(yol) else ""
+    if len(a) < 8:
+        a = "".join(secrets.choice("abcdefghjkmnpqrstuvwxyz23456789") for _ in range(8))
+        with open(os.open(yol, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f: f.write(a)
+    return a
+
+
+def ag_adresi(srv):
+    """Telefona yazılacak adres; bilgisayar bir ağa bağlı değilse None."""
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.connect(("10.255.255.255", 1)); ip = s.getsockname()[0]      # paket gitmez, yalnız hangi ağ kartının kullanılacağı öğrenilir
+    except OSError:
+        return None
+    finally:
+        s.close()
+    return None if ip.startswith("127.") else f"http://{ip}:{srv.server_address[1]}/{srv.anahtar}"
 
 
 class H(BaseHTTPRequestHandler):
@@ -275,8 +301,25 @@ class H(BaseHTTPRequestHandler):
         self.send_header("Content-Type", tip or mimetypes.guess_type(yol)[0] or "application/octet-stream")
         self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
 
+    def _agdan(self): return self.client_address[0] != "127.0.0.1"
+
+    def _anahtarli(self):
+        """Ağdan gelen cihaz, anahtarlı adresi bir kez açmış mı (çerez)."""
+        a = self.server.anahtar; c = [x.strip().partition("=") for x in (self.headers.get("Cookie") or "").split(";")]
+        return bool(a) and any(k == "mermer" and hmac.compare_digest(v.encode(), a.encode()) for k, _, v in c)
+
     def do_GET(self):
         u = urlparse(self.path); p = u.path
+        if self._agdan():
+            a = self.server.anahtar
+            if a and hmac.compare_digest(p.strip("/").lower().encode(), a.encode()):
+                self.send_response(302); self.send_header("Location", "/"); self.send_header("Content-Length", "0")
+                self.send_header("Set-Cookie", f"mermer={a}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax"); self.end_headers(); return
+            if not self._anahtarli():
+                b = ANAHTARSIZ.encode(); self.send_response(403); self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b); return
+            if p not in AGDAN_OKUR and not p.startswith("/dosya/"):
+                return self._json({"hata": "Bu bilgi yalnız ana bilgisayarda görünür"}, 403)
         if p == "/":
             return self._dosya(os.path.join(KOK, "app", "ui.html"), "text/html; charset=utf-8")
         if p in ("/isaret.js", "/bosluk.js"):
@@ -302,7 +345,7 @@ class H(BaseHTTPRequestHandler):
             return self._json(isler)
         if p.startswith("/dosya/"):
             yol = os.path.realpath(os.path.join(VERI, unquote(p[7:])))
-            if not yol.startswith(os.path.realpath(VERI)):
+            if not yol.startswith(os.path.join(os.path.realpath(VERI), *(["isler"] if self._agdan() else []), "")):
                 return self._json({"hata": "izin yok"}, 403)
             return self._dosya(yol)
         self._json({"hata": "bulunamadı"}, 404)
@@ -310,9 +353,9 @@ class H(BaseHTTPRequestHandler):
     def do_POST(self):
         n = int(self.headers.get("Content-Length", 0))
         p = urlparse(self.path).path
-        if self.client_address[0] != "127.0.0.1" and (p not in AGDAN_ACIK or n > 40_000_000):
+        if self._agdan() and (not self._anahtarli() or p not in AGDAN_ACIK or n > 40_000_000):
             self.close_connection = True
-            return self._json({"hata": "Bu işlem yalnız ana bilgisayardan yapılır"}, 403)
+            return self._json({"hata": "Bu işlem yalnız ana bilgisayardan yapılır" if self._anahtarli() else "Önce bilgisayarda yazan anahtarlı adresi açın"}, 403)
         v = json.loads(self.rfile.read(n) or b"{}")
         try:
             if p == "/api/calistir":
@@ -355,6 +398,7 @@ class H(BaseHTTPRequestHandler):
 
 class Sunucu(ThreadingHTTPServer):
     gelen = set()
+    anahtar = None               # yalnız ağa açıkken
 
     def verify_request(self, request, client_address):
         """Ağdan ilk kez bağlanan cihazı yazar: telefon buraya ulaşıyor mu, görülsün."""
@@ -366,5 +410,6 @@ class Sunucu(ThreadingHTTPServer):
 
 def baslat(port=0, ag=False):
     srv = Sunucu(("0.0.0.0" if ag else "127.0.0.1", port), H)
+    if ag: srv.anahtar = ag_anahtari()
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv, f"http://127.0.0.1:{srv.server_address[1]}/"

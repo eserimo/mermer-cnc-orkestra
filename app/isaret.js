@@ -373,7 +373,14 @@ $("isform").addEventListener("input", ev => {
   if (f.startsWith("o:")) { IS.form.kirli = true; const k = f.slice(2), vardi = !!IS.form.v.kay; IS.form.v[k] = k === "yer" ? ev.target.value : k === "adet" ? (parseInt(ev.target.value) || null) : isOku(ev.target.value); if (k === "kay" && vardi !== !!IS.form.v.kay) isForm(); isHayalet() }
 });
 $("isform").addEventListener("keydown", ev => { if (ev.key === "Enter" && ev.target.matches("input")) { ev.preventDefault(); if (ev.target.dataset.f.startsWith("o:")) isKaydet(); else ev.target.blur() } });
-const isTikla = h => { if (IS.koy) { const k = h.closest("[data-kenar]"), e = k && isKenar(k.dataset.kenar); if (e && (IS.koy.adim === "on" || e.on)) bsTikla(null, e); return } if (IS.form && IS.form.kirli) return isUyar(`Yazdıklarınız silinmesin: önce "${IS.form.yazi != null ? "Kaydet" : "Ekle"}" ya da "Vazgeç"e basın.`); const k = h.closest("[data-kenar]"), n = h.closest("[data-nokta]"), o = h.closest("[data-oge]"); IS.tasma = IS.arka = null; if (k) isSec({t: "kenar", ad: k.dataset.kenar}); else if (n) isSec({t: "nokta", ad: n.dataset.nokta}); else if (o) isDuzelt(o.dataset.oge); else if (!IS.form) isSec(null) };
+// yarım kalmış form, çizime ya da "+ Eviye"ye basınca silinmez
+function isYarimForm() {
+  const f = IS.form; if (!f) return false;
+  if (f.kirli) { isUyar(`Yazdıklarınız silinmesin: önce "${f.yazi != null ? "Kaydet" : "Ekle"}" ya da "Vazgeç"e basın.`); return true }
+  if (bsYarim(f)) { bsUyar(bsNeEksik(f)); return true }
+  return false
+}
+const isTikla = h => { if (IS.koy) { const k = h.closest("[data-kenar]"), e = k && isKenar(k.dataset.kenar); if (e && (IS.koy.adim === "on" || e.on)) bsTikla(null, e); return } if (isYarimForm()) return; const k = h.closest("[data-kenar]"), n = h.closest("[data-nokta]"), o = h.closest("[data-oge]"); IS.tasma = IS.arka = null; if (k) isSec({t: "kenar", ad: k.dataset.kenar}); else if (n) isSec({t: "nokta", ad: n.dataset.nokta}); else if (o) isDuzelt(o.dataset.oge); else if (!IS.form) isSec(null) };
 {
   const c = $("iscizim"); let sayfa = -1e9, yakin = -1e9, olcek = 1;
   c.addEventListener("click", ev => {
@@ -415,5 +422,5 @@ const isTikla = h => { if (IS.koy) { const k = h.closest("[data-kenar]"), e = k 
 }
 $("isbirim").addEventListener("click", ev => { const b = ev.target.closest("button"); if (!b) return; IS.birim = b.dataset.b; IS.taslak = {}; try { localStorage.setItem("mermer_birim", IS.birim) } catch (e) {} isCiz() });
 $("isgeri").onclick = async () => { await isBekle(); if (!IS.gecmis.length) return; IS.taslak = {}; IS.bilgi = false; $("metin").value = IS.gecmis.pop(); IS.form = IS.koy = null; isGonder() };
-$("metin").addEventListener("input", () => { IS.bilgi = false; isBayat(); clearTimeout(IS.bekle); IS.bekle = setTimeout(() => isGonder(), 350) });
+$("metin").addEventListener("input", () => { IS.bilgi = false; isBayat(); clearTimeout(IS.bekle); IS.bekle = setTimeout(() => isGonder().then(bsEskidi), 350) });
 addEventListener("resize", () => { clearTimeout(IS.boyut); IS.boyut = setTimeout(() => IS.d && isCizim(), 120) });

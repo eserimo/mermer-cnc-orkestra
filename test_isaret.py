@@ -1,5 +1,5 @@
 """İşaretleme ekranı: yalnız ekran seçimleriyle kurulan iş, elle yazılmış (kağıtla doğrulanmış) notla aynı parçaları vermeli."""
-import base64, glob, os, sys, tempfile
+import base64, glob, math, os, sys, tempfile
 import pytest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "app"))
 from mermer import isaret as I, leica, leica_kural as K
@@ -245,3 +245,31 @@ def test_birak_sonra_olcu_sec():
     yol = d["kesimler"][0]["yol"]; m = [(min(p[i] for p in yol) + max(p[i] for p in yol)) / 2 for i in (0, 1)]
     s, g = on["sol"], on["sag"]; L = ((g[0] - s[0]) ** 2 + (g[1] - s[1]) ** 2) ** .5
     assert abs(((m[0] - s[0]) * (g[0] - s[0]) + (m[1] - s[1]) * (g[1] - s[1])) / L - orta) < 2
+
+
+def _kesim_yonu(d, i=0):
+    y = d["kesimler"][i]["yol"]; a, b = max(zip(y, y[1:]), key=lambda c: (c[1][0] - c[0][0]) ** 2 + (c[1][1] - c[0][1]) ** 2)
+    return math.degrees(math.atan2(b[1] - a[1], b[0] - a[0])) % 180
+
+
+def _kenar_yonu(e): return math.degrees(math.atan2(e["b"][1] - e["a"][1], e["b"][0] - e["a"][0])) % 180
+
+
+def test_kosedeki_kesim_yerinde_kalir():
+    """Köşede kenarın hizasında taş bitmez: kesim öbür kolun ucuna gitmez, kenarın uzantısının önünde açılır."""
+    d = I.durum("examples/gizea/gizea1_2d.dxf", "eviye 400x300 r10 alttan kenar 2-5 soldan 300 ortası\nocak 300x300 r5 kenar 2-5 sağdan 300 ortası\naçık uç: 6-7, 16-17"); e = next(k for k in d["kenarlar"] if k["ad"] == "2-5")
+    L = math.dist(e["sol"], e["sag"]); q = [(e["sag"][i] - e["sol"][i]) / L for i in (0, 1)]
+    for k, x in zip(sorted(d["kesimler"], key=lambda k: k["tur"] == "ocak"), (300, L - 300)):
+        m = [(min(p[i] for p in k["yol"]) + max(p[i] for p in k["yol"])) / 2 - e["sol"][i] for i in (0, 1)]
+        assert abs(m[0] * q[0] + m[1] * q[1] - x) < 3 and 150 < m[1] * q[0] - m[0] * q[1] < 450
+    assert len(d["kesimler"]) == 2
+
+
+@pytest.mark.parametrize("satir", ["kenar 21-23 soldan 1340 ortası", "kenar 21-23 sağdan 3078 ortası", "kenar 26-29 soldan 1340 ortası"])
+def test_kesim_onundeki_kenara_paralel(satir):
+    """Marmaris'in uzun kolunda iki ön kenar var, aralarında 1,4° fark: ölçü hangisinden verilirse verilsin kesim önündeki kenara (26-29) paralel açılır."""
+    d = I.durum("examples/marmaris/marmaris_2d.dxf", f"eviye 710x390 r17,5 alttan {satir}\naçık uç yok"); k = {e["ad"]: e for e in d["kenarlar"] if e["sec"]}
+    assert abs(_kenar_yonu(k["26-29"]) - _kenar_yonu(k["21-23"])) > 1 and len(d["kesimler"]) == 1
+    assert abs(_kesim_yonu(d) - _kenar_yonu(k["26-29"])) < .05
+    d = I.durum("examples/marmaris/marmaris_2d.dxf", "eviye 510x300 r17,5 alttan kenar 21-23 sağdan 650 ortası\naçık uç yok")           # kendi kenarının önünde kendi yönü
+    assert abs(_kesim_yonu(d) - _kenar_yonu(k["21-23"])) < .05

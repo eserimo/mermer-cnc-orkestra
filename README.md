@@ -60,8 +60,13 @@ Plaka ölçüsü nota yazılır (`plaka 3200x1600`, kullanılabilir net alan), y
 
 ```bash
 .venv/bin/python mermer_ai.py            # masaüstü penceresi
-.venv/bin/python mermer_ai.py --sunucu   # pencere yok; atölyedeki başka bilgisayarlardan tarayıcıyla
+.venv/bin/python mermer_ai.py --sunucu   # pencere yok; bu bilgisayarda tarayıcıdan http://127.0.0.1:8765
+MERMER_AG=1 .venv/bin/python mermer_ai.py --sunucu   # aynı Wi-Fi'deki telefon ve bilgisayarlardan da
 ```
+
+`MERMER_AG=1` ile açılınca "Telefondan" diye bir adres yazar; sonundaki 8 harflik anahtarla birlikte bir kez açılması yeter. Anahtarı
+bilmeyen giremez. Telefon yalnız çizim hazırlar; stok, ayar ve CNC'ye gönderme bu bilgisayarda kalır. Anahtarı değiştirmek için
+`veri/ag_anahtari.txt` silinir. Bağlantı şifreli değildir (http), yalnız güvendiğiniz Wi-Fi'de açın.
 
 | Ajan | Görev | Yapay zeka |
 |---|---|---|
@@ -80,9 +85,10 @@ Not elle yazılmak zorunda değildir. Lazer çizimi seçilince ekranda açılır
 
 1. **Eksik bilgiler** listesi sırayla sorulur: şüpheli noktalar, tezgahın uçları (duvar / açıkta), ön taşma, eviye, ocak, duvara ne geleceği.
 2. **Yeşil** kenar duvara dayanır (içeri), **pembe** kenar açıktadır (dışarı, alınlı), **turuncu kesik** uç henüz seçilmemiştir.
-3. Pembe kenara tıklanınca eviye ve ocak, yeşil kenara tıklanınca panel, priz, pencere, kertik ve davlumbaz eklenir. Seçili kenarda SOL ve SAĞ yazar; "soldan" ölçüsü o uçtan başlar.
+3. **+ Eviye / + Ocak:** düğmeye basılır, çizimde yerine tıklanır, ölçüsü seçilir. Sürükleyerek ya da "Soldan / Sağdan" ölçüsü yazılarak düzeltilir. Kesim önündeki kenara paralel açılır; taş kenarına ya da başka kesime 40 mm'den yakın yere konmaz. Hazır ölçüler yalnız kolaylıktır, modelin kağıdındaki kesim ölçüsü esastır. Dolaba ya da lazer noktasına göre yer "Diğer" altındadır.
+   Yeşil kenara tıklanınca panel, priz, pencere, kertik ve davlumbaz eklenir. Seçili kenarda SOL ve SAĞ yazar; "soldan" ölçüsü o uçtan başlar.
 4. Ölçüler cm ya da mm girilir (sağ üstteki düğme); nota motorun birimiyle yazılır. Yanlış seçim "Geri al" ile döner.
-5. Tekerlek (dokunmatik yüzeyde iki parmak) ya da `+` / `−` yakınlaştırır, sürüklemek kaydırır, "Sığdır" çizimin tamamına döner. Fare neyin üstündeyse adı çizimin üstünde yazar ve o yer kalınlaşır; tıklama onu seçer. Yarım kalmış eviye, priz gibi bir form çizime tıklayınca silinmez.
+5. Tekerlek (dokunmatik yüzeyde iki parmak) ya da `+` / `−` yakınlaştırır, sürüklemek kaydırır, "Sığdır" çizimin tamamına döner. Fare neyin üstündeyse adı çizimin üstünde yazar ve o yer kalınlaşır; tıklama onu seçer. Yarım kalmış eviye, priz gibi bir form çizime ya da "+ Eviye"ye basınca silinmez.
 
 Tek kaynak nottur (`mermer/isaret.py`): çizim her seçimden sonra notun motordaki gerçek karşılığıyla yeniden çizilir, elle yazılan satırlara dokunulmaz.
 Başka bir çizim açılınca önceki işin notu kaldırılır. Çizim ya da not değiştiyse alttaki eski sonucun üstünde uyarı çıkar.

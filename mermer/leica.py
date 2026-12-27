@@ -697,25 +697,46 @@ def _yere_koy(L: LeicaOlcu, t: dict):
     return _bosluk_koy(L, t, k, e, m, f"{a}{tip}{b}", tip == "+")
 
 
-def _bosluk_koy(L, t, k, e, m, yazi, kenarda):
+def _onundeki(L, k, e, on):
+    """Kesim, önünde durduğu kenara paralel açılır: ölçü başka bir ön kenardan ('sağdan 3078' tezgahın öbür ucundan) verilmiş
+    olabilir ve o kenar birkaç derece dönük olabilir. Kesitin çıktığı ön kenarın yönü; başka kenar değilse e'nin yönü."""
+    from shapely.geometry import LineString
+    if not e.on: return e.d
+    en = None
+    for x, y, tur in L.kenarlar[k]:
+        u = math.dist(x, y)
+        if tur != "alin" or u < 100: continue
+        d = ((y[0] - x[0]) / u, (y[1] - x[1]) / u); ara = d[0] * e.d[0] + d[1] * e.d[1]
+        s = LineString([x, y]).distance(Point(on))
+        if ara > math.cos(math.radians(10)) and s < 2 and (en is None or s < en[0]): en = (s, d)
+    return en[1] if en and abs(en[1][0] * e.d[1] - en[1][1] * e.d[0]) > 1e-4 else e.d
+
+
+def _bosluk_koy(L, t, k, e, m, yazi, kenarda, yon=None):
     from . import leica_kural as K, mimar as M
     tez = Polygon(L.tezgahlar[k].exterior)
-    ic = (m[0] - e.d[1] * 50 if kenarda else m[0], m[1] + e.d[0] * 50 if kenarda else m[1])
-    kesit = _kol(tez, ic, e.d)
+    ic = (m[0] - e.d[1] * 50 if kenarda else m[0], m[1] + e.d[0] * 50 if kenarda else m[1]); d = yon or e.d
+    kesit = _kol(tez, ic, d)
     if kesit is None:
         return f"{t['tur'].capitalize()}: {yazi} tezgahın dışında kalıyor"
     c0, c1 = kesit.coords[0], kesit.coords[-1]
     on_kenar = [M.LineString([x, y]) for x, y, tur in L.kenarlar[k] if tur == "alin"]
     uz = lambda c: min((l.distance(Point(c)) for l in on_kenar), default=0)
     on, arka = (c0, c1) if uz(c0) <= uz(c1) else (c1, c0)
+    ileri = lambda c: (c[1] - m[1]) * e.d[0] - (c[0] - m[0]) * e.d[1]                       # kenardan içeri uzaklık
+    if kenarda and e.on and min(ileri(c0), ileri(c1)) < -400:
+        # köşe: kenarın hizasında taş bitmiyor, kesit öbür kol boyunca uzanıyor; dolabın önü yine bu kenarın uzantısıdır
+        i = next(i for i, x in enumerate(L.konturlar[k].kenarlar) if x is e); pay = L.paylar[k][i] if L.paylar[k] else 0.0
+        on, arka = (m[0] + e.d[1] * pay, m[1] - e.d[0] * pay), max(c0, c1, key=ileri)
+    elif yon is None and (y := _onundeki(L, k, e, on)) is not e.d: return _bosluk_koy(L, t, k, e, m, yazi, kenarda, y)
     der = math.dist(on, arka); u = ((arka[0] - on[0]) / der, (arka[1] - on[1]) / der)
     if not t["w"]:                                    # ölçüsü yazılmamış: kesim açılmaz, dolabın iki yanı kesik çizgiyle gösterilir
-        yan = [((on[0] + e.d[0] * s, on[1] + e.d[1] * s), (arka[0] + e.d[0] * s, arka[1] + e.d[1] * s)) for s in (-(t["dolap"] or 600) / 2, (t["dolap"] or 600) / 2)]      # dolap eni de yoksa 60 cm'lik yer gösterilir
+        yan = [((on[0] + d[0] * s, on[1] + d[1] * s), (arka[0] + d[0] * s, arka[1] + d[1] * s)) for s in (-(t["dolap"] or 600) / 2, (t["dolap"] or 600) / 2)]      # dolap eni de yoksa 60 cm'lik yer gösterilir
         L.bekleyen.append((t["tur"], yan, ((on[0] + arka[0]) / 2, (on[1] + arka[1]) / 2))); return None
     orta = (der - t["h"]) / 2
     once = (orta if t["tur"] == "ocak" or t.get("montaj") == "ustten" else min(orta, EVIYE_ON)) + t["h"] / 2
     g = K.yuvarlak_dikdortgen(on[0] + u[0] * once, on[1] + u[1] * once, t["w"], t["h"], min(t["r"], t["h"] / 2 - 1),
-                              math.degrees(math.atan2(e.d[1], e.d[0])))
+                              math.degrees(math.atan2(d[1], d[0])))
     if not L.tezgahlar[k].buffer(-40).contains(g):
         return f"{t['tur'].capitalize()} {t['w']:.0f}×{t['h']:.0f} {yazi} yerine sığmıyor (kenara ya da başka boşluğa 40 mm'den yakın)"
     return g, k
