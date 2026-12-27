@@ -3,6 +3,8 @@
 Amaç: mermer atölyesinde mimarın yaptığı işi (ölçüyü çizime çevirmek, parçaları plakaya yerleştirmek,
 CNC'ye dosya hazırlamak) otomatikleştirmek ve plakadan en yüksek verimi almak.
 
+**Uygulamayı ilk kez mi kullanıyorsunuz?** Ekran görüntülü kılavuz: [Mermer AI nasıl çalışır? (PDF, 8 sayfa)](docs/Mermer_AI_kilavuzu.pdf)
+
 ## Kurulum
 
 ```bash
