@@ -81,14 +81,40 @@ function kyCiz() {
   if (KY.no) o.push(`<div class="kyacik"><b>${esc(KY.ad)}</b><small>${esc(IS.ad || "")}${KY.cakisma || KY.hata ? "" : ` · kaydedildi, ${kyZaman(KY.zaman)}`}</small></div>`);
   else if (KY.benzer && KY.benzer.length) o.push(`<div class="sorun uyari">Bu çizimle kaydedilmiş iş var.${KY.benzer.slice(0, 4).map(i => `<div class="kysatir"><span><b>${esc(i.ad)}</b><small>${kyZaman(i.degisti)} · ${kyDurum(i)}</small></span>${kyDug({y: "ac", no: i.no}, "Aç")}</div>`).join("")}<div class="ekle">${kyDug({y: "yeni"}, "Yeni iş olarak başla")}</div></div>`);
   kyBas("kyacik", o.join(""));
-  const ara = KY.ara.toLocaleLowerCase("tr").trim(), l = KY.liste.filter(i => !ara || (i.ad + " " + i.dxf_ad).toLocaleLowerCase("tr").includes(ara));
-  $("kyozet").textContent = `Kayıtlı işler (${KY.liste.length})`; $("isler").classList.toggle("gizli", !KY.liste.length); $("kyara").classList.toggle("gizli", KY.liste.length < 8);
-  kyBas("kyliste", l.map(i => i.no === KY.sil ? `<div class="kysatir"><span>"${esc(i.ad)}" silinsin mi?</span>${kyDug({y: "sil", no: i.no}, "Sil")}${kyDug({y: "silme"}, "Vazgeç")}</div>`
-    : `<div class="kysatir"><span><b>${esc(i.ad)}</b><small>${kyZaman(i.degisti)} · ${kyDurum(i)}</small></span>${i.no === KY.no ? '<small class="kyburada">açık</small>' : kyDug({y: "ac", no: i.no}, "Aç", ` aria-label="${esc(i.ad)} işini aç"`)}${kyDug({y: "silsor", no: i.no}, "Sil", ` aria-label="${esc(i.ad)} işini sil"`)}</div>`).join("") || '<p class="mut">Bu adla iş yok.</p>')
+  $("kutac").textContent = `İş kütüphanesi (${KY.liste.length})`; if ($("kut").open) kyKutCiz()
 }
+
+// ── iş kütüphanesi: kayıtlı bütün işler, resim ve tarihleriyle; karta tıklayınca iş kaldığı yerden açılır ──
+const kyTarih = t => new Date(t * 1000).toLocaleString("tr-TR", {day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit"});
+const kyMetre = mm => (mm / 1000).toLocaleString("tr-TR", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const KYSIRA = {degisti: (a, b) => b.degisti - a.degisti, acildi: (a, b) => b.acildi - a.acildi, ad: (a, b) => a.ad.localeCompare(b.ad, "tr", {numeric: true})};
+async function kyKutAc() {
+  KY.sil = null; const k = $("kut"); if (!k.open) k.showModal(); kyKutCiz();
+  if (IS.d && !KY.cakisma) await kyKaydet();                   // açık işin son hali de resimde görünsün
+  try { const r = await api("/api/kayit/liste", {resimli: true}); KY.liste = r.isler; KY.dwg = r.dwg; KY.resim = Object.fromEntries(r.isler.map(i => [i.no, i.resim])); KY.kuthata = "" } catch (e) { KY.kuthata = e.message }
+  kyCiz()
+}
+function kyResim(r) {
+  if (!r) return '<div class="kutbos">Çizim gösterilemiyor</div>';
+  const p = r.kontur.flat(), x = p.map(q => q[0]), y = p.map(q => q[1]), x0 = Math.min(...x), y1 = Math.max(...y), w = Math.max(...x) - x0, h = y1 - Math.min(...y), b = Math.max(w / 200, h / 110), n = l => l.map(q => `${((q[0] - x0) / b).toFixed(1)},${((y1 - q[1]) / b).toFixed(1)}`).join(" ");
+  return `<svg viewBox="-6 -6 ${(w / b + 12).toFixed(0)} ${(h / b + 12).toFixed(0)}" aria-hidden="true">${r.kontur.map(k => `<polygon points="${n(k)}" class="t"/>`).join("")}${r.kesimler.map(k => `<polygon points="${n(k.yol)}" class="k"/>`).join("")}</svg>`
+}
+function kyKart(i) {
+  const r = (KY.resim || {})[i.no], bu = i.no === KY.no, say = (n, ad) => n ? (n > 1 ? `${n} ${ad}` : ad) : "", ic = r ? [say(r.eviye, "eviye"), say(r.ocak, "ocak")].filter(Boolean).join(", ") : "";
+  const satir = [["Yüklendi", kyTarih(i.acildi)], ["Son değişiklik", kyTarih(i.degisti)], ["Dosya", esc(i.dxf_ad)], ...(r ? [["Kapladığı alan", `${kyMetre(r.en)} × ${kyMetre(r.boy)} m`], ["İçinde", ic || "eviye ve ocak yok"], ...(r.tas ? [["Taş", esc(r.tas)]] : [])] : [])];
+  const dur = !i.son ? ["", "Final hazırlanmadı"] : i.son.eski ? ["uy", "Final eski, not değişti"] : ["ok", "Final hazır"];
+  return `<article class="kutkart${bu ? " bu" : ""}"><button class="kutresim" data-ky="${esc(JSON.stringify({y: "ac", no: i.no}))}" aria-label="${esc(i.ad)} işini aç">${KY.resim ? kyResim(r) : ""}</button><div class="kutic"><h3>${esc(i.ad)}</h3><p class="kutdur"><span class="${dur[0]}">${dur[1]}</span>${r && r.eksik ? `<span class="uy">${r.eksik} eksik bilgi</span>` : ""}${bu ? '<span class="ok">Şu an açık</span>' : ""}</p><dl>${satir.map(([a, d]) => `<div><dt>${a}</dt><dd>${d}</dd></div>`).join("")}</dl></div><div class="kutalt">${i.no === KY.sil ? `<span>Bu iş silinsin mi?</span>${kyDug({y: "sil", no: i.no}, "Sil")}${kyDug({y: "silme"}, "Vazgeç")}` : `${kyDug({y: "ac", no: i.no}, bu ? "İşe dön" : "Aç", ' data-ana="1"')}${kyDug({y: "silsor", no: i.no}, "Sil", ` aria-label="${esc(i.ad)} işini sil"`)}`}</div></article>`
+}
+function kyKutCiz() {
+  const ara = KY.ara.toLocaleLowerCase("tr").trim(), l = KY.liste.filter(i => !ara || (i.ad + " " + i.dxf_ad).toLocaleLowerCase("tr").includes(ara)).sort(KYSIRA[$("kysira").value] || KYSIRA.degisti);
+  $("kutsay").textContent = ara ? `${l.length} / ${KY.liste.length} iş` : `${KY.liste.length} iş`;
+  kyBas("kyliste", (KY.kuthata ? `<div class="sorun kritik">Kayıtlı işler okunamadı: ${esc(KY.kuthata)}</div>` : "") + (l.map(kyKart).join("") || `<p class="mut">${KY.liste.length ? "Bu adla iş yok." : "Henüz kayıtlı iş yok. Lazer çizimi seçtiğinizde iş buraya kendiliğinden eklenir."}</p>`))
+}
+$("kutac").onclick = kyKutAc; $("kutkapa").onclick = () => $("kut").close(); $("kysira").onchange = kyKutCiz;
+$("kut").addEventListener("click", ev => { if (ev.target === $("kut")) $("kut").close() });      // dışına tıklayınca kapanır
 document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-ky]"); if (!b) return; const o = JSON.parse(b.dataset.ky); kyHata("");
-  if (o.y === "ac") kyAc(o.no);
+  if (o.y === "ac") { $("kut").close(); kyAc(o.no) }
   else if (o.y === "yeni") { KY.benzer = []; kyKaydet() }
   else if (o.y === "ayri") { kyBirak(); KY.benzer = []; kyKaydet() }
   else if (o.y === "silsor") { KY.sil = o.no; kyCiz() }
@@ -96,7 +122,7 @@ document.addEventListener("click", ev => {
   else if (o.y === "sil") kySil(o.no);
   else if (o.y === "dwg") kyDwg(b, o)
 });
-$("kyara").addEventListener("input", ev => { KY.ara = ev.target.value; kyCiz() });
+$("kyara").addEventListener("input", ev => { KY.ara = ev.target.value; kyKutCiz() });
 
 // ── final çizim dosyaları ──
 const kyDosyaAdi = s => String(s || "").replace(/[\\/:*?"<>|\n\r\t]+/g, "-").trim() || "iş";
@@ -131,5 +157,5 @@ async function kyBasla() {
   const [r] = await Promise.all([api("/api/olaylar?n=0").catch(() => ({olaylar: []})), kyListe()]);
   if (r.olaylar.length) { olaylar = r.olaylar; olayN = olaylar.length; durum = r.durum; $("pill").textContent = DURUM[durum]; $("pill").className = "pill " + durum; boruCiz(); logCiz(); if (durum === "calisiyor") izle(); else await sonucYukle() }
   no = no || son && son.kayit; if (IS.b64 || $("dxf").files[0]) return;      // bu arada çizim seçildi
-  if (no && KY.liste.some(i => i.no === no)) await kyAc(no); else { if (no) kyHatirla(null); $("isler").open = true }
+  if (no && KY.liste.some(i => i.no === no)) await kyAc(no); else if (no) kyHatirla(null)
 }

@@ -179,4 +179,4 @@ def test_yazilmayan_onden_kontrolde_turuncu():
     m = oku(ZEYDEN.replace(".dxf", "_not.txt")); s = next(s for s in m.splitlines() if s.startswith("ocak")); f = 'IS.d = g.d; return adListe()[1][2]'
     bos, dolu = (ekran(f, d=I.durum(ZEYDEN, x)) for x in (m, m.replace(s, s + " önden 60")))
     ocak = lambda l: l[next(i for i, x in enumerate(l) if x[0] == "Ocak"):]
-    assert ocak(bos)[1][0] == "– önden" and "(yazılmadı)" in ocak(bos)[1][1] and ocak(bos)[1][2] and "önden 6" in ocak(dolu)[0][1] and len(ocak(dolu)) == 1
+    assert ocak(bos)[1][0] == "– önden" and "(yazılmadı)" in ocak(bos)[1][1] and ocak(bos)[1][2] and "önden 6" in ocak(dolu)[0][1] and [x[0] for x in ocak(dolu)] == ["Ocak", "– taş kenarına"] and "ön 6," in ocak(dolu)[1][1]

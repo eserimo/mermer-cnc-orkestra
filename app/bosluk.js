@@ -41,6 +41,36 @@ function bsKutu(tur, e, x, v, yon) {
   const yol = [[-w / 2, bas], [w / 2, bas], [w / 2, bas + h], [-w / 2, bas + h]].map(([a, b]) => [ic[0] + d[0] * a + n[0] * b, ic[1] + d[1] * a + n[1] * b]);
   return {yol, tas, onden, on: [ic[0] + n[0] * on, ic[1] + n[1] * on]}
 }
+// Kesimin dört yanından ve merkezinden, taşın bitmiş kenarına kadar olan uzunluklar (mm). Merkez hizasında ölçülür.
+const BS_YAN = [["sol", "Sol"], ["sag", "Sağ"], ["on", "Ön"], ["arka", "Arka"]];
+function bsMesafe(k) {
+  const [p0, p1, , p3] = k.yol, w = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), h = Math.hypot(p3[0] - p0[0], p3[1] - p0[1]), d = [(p1[0] - p0[0]) / w, (p1[1] - p0[1]) / w], n = [(p3[0] - p0[0]) / h, (p3[1] - p0[1]) / h], c = [(p1[0] + p3[0]) / 2, (p1[1] + p3[1]) / 2];
+  const isin = v => k.tas.reduce((en, a, i) => {
+    const b = k.tas[(i + 1) % k.tas.length], u = [b[0] - a[0], b[1] - a[1]], z = v[0] * u[1] - v[1] * u[0]; if (Math.abs(z) < 1e-9) return en;
+    const t = ((a[0] - c[0]) * u[1] - (a[1] - c[1]) * u[0]) / z, s = ((a[0] - c[0]) * v[1] - (a[1] - c[1]) * v[0]) / z; return t > 0 && s >= 0 && s <= 1 ? Math.min(en, t) : en }, 1e9);
+  const yan = (v, yari, uz = isin(v)) => ({kenardan: uz - yari, merkezden: uz, p: [c[0] + v[0] * yari, c[1] + v[1] * yari], q: [c[0] + v[0] * uz, c[1] + v[1] * uz]});
+  return {sol: yan([-d[0], -d[1]], w / 2), sag: yan(d, w / 2), on: yan([-n[0], -n[1]], h / 2, k.onden + h / 2), arka: yan(n, h / 2)}      // ön: köşede taş kenarı yoktur, 'önden' ölçüsü geçerlidir
+}
+function bsMesafeCiz(m) {
+  const kes = [...IS.d.kesimler, ...IS.d.bekleyen].map(k => k.yol.map(q => P(...q)));
+  return BS_YAN.map(([y]) => {
+    const {kenardan, p, q} = m[y]; if (!(kenardan > 0) || kenardan > 1e8) return "";
+    const a = P(...p), b = P(...q), L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, d = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], yazi = isKisa(kenardan), sigar = L > Math.abs(d[0]) * (yazi.length * 7 + 8) + Math.abs(d[1]) * 16;
+    const yer = [.5, .35, .65, .2, .8].map(t => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]), z = yer.find(r => !kes.some(k => isIcinde(r, k))) || yer[0], t = sigar ? z : [yer[0][0] + Math.abs(d[1]) * 22, yer[0][1] - Math.abs(d[0]) * 14];      // dar aralıkta yazı çizginin yanına çıkar
+    return `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" class="mesafe"/>${[a, b].map(r => `<path d="M${r[0] - d[1] * 5} ${r[1] + d[0] * 5}L${r[0] + d[1] * 5} ${r[1] - d[0] * 5}" class="mesafe"/>`).join("")}<text x="${t[0]}" y="${t[1]}" class="mesafeyazi">${yazi}</text>`
+  }).join("")
+}
+const bsAcikKutu = () => { const f = IS.form, e = f && f.basit && !IS.koy && bsTam(f) && f.kenar && isKenar(f.kenar); return e && f.v.x != null ? bsKutu(f.tur, e, f.v.x, f.v) : null };
+function bsSeritler() {                                       // kenar boyunun yazısı mesafe çizgilerine binmesin
+  const k = bsAcikKutu(); if (!k) return [];
+  return Object.values(bsMesafe(k)).filter(m => m.kenardan > 0 && m.kenardan < 1e8).map(m => { const a = P(...m.p), b = P(...m.q), L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = [-(b[1] - a[1]) / L * 9, (b[0] - a[0]) / L * 9]; return [[a[0] + u[0], a[1] + u[1]], [b[0] + u[0], b[1] + u[1]], [b[0] - u[0], b[1] - u[1]], [a[0] - u[0], a[1] - u[1]]] })
+}
+function bsMesafeTablo() {
+  const k = bsAcikKutu(); if (!k) return "";
+  const m = bsMesafe(k), sat = (ad, a) => `<tr><th scope="row">${ad}</th>${BS_YAN.map(([y]) => `<td>${m[y][a] < 1e8 ? isKisa(m[y][a]) : "–"}</td>`).join("")}</tr>`;
+  return isBolum(`Taşın kenarlarına uzaklık (${IS.birim})`, `<table class="mestab"><tr><td></td>${BS_YAN.map(([, ad]) => `<th scope="col">${ad}</th>`).join("")}</tr>${sat("Kesimden", "kenardan")}${sat("Merkezden", "merkezden")}</table><p class="mut">Taşın bitmiş kenarına kadar. Aşağıdaki "Soldan / Sağdan" ise lazer ölçüsünden alınır; aradaki fark duvar payı ve taşmadır.</p>`)
+}
+const bsMesafeYazi = yazi => { const f = bsFormu(yazi), e = f && bsTam(f) && f.kenar && isKenar(f.kenar), k = e && f.v.x != null && bsKutu(f.tur, e, f.v.x, f.v), m = k && bsMesafe(k); return m ? BS_YAN.map(([y, ad]) => `${ad.toLocaleLowerCase("tr")} ${isKisa(m[y].kenardan)}`).join(", ") + " " + IS.birim : "" };
 function bsSigar(k, yazi) {                                   // kenara ve öbür kesimlere 40 mm'den yakın olamaz
   if (!k) return false;
   const uzak = (A, B) => Math.min(...A.flatMap(p => B.map((b, i) => isUzak(p, b, B[(i + 1) % B.length]))), ...B.flatMap(p => A.map((a, i) => isUzak(p, a, A[(i + 1) % A.length]))));
@@ -153,6 +183,7 @@ function bsKart() {
   else if (!e) { const h = IS.d.hatalar.find(h => h.startsWith(ad)); if (h) o.push(`<div class="sorun kritik">${esc(h)}</div>`) }      // kesim açılamadı: çizimde yeri yok, nedeni kartta dursun
   o.push(isBolum("Kesim ölçüsü", isSeg("Hazır ölçüler", BS_OLCU[f.tur].map(k => isDug({y: "bs-olcu", o: k}, `${isYaz(k[0])} × ${isYaz(k[1])}`, v.w === k[0] && v.h === k[1]))) + al("w", "En", v.w, "sağdan sola") + al("h", "Boy", v.h, "önden arkaya") +
     (ev ? isSeg("Montaj", [["alttan", "Alttan takılır"], ["ustten", "Üstten oturur"]].map(([d, y]) => isDug({y: "bs-montaj", v: d}, y, v.montaj === d))) : "")));
+  o.push(bsMesafeTablo());
   const kagit = f.yazi == null ? "" : `<div class="ekle">${isDug({y: "bs-kagit"}, IS.d.yerler.length ? "Dolaba ya da lazer noktasına göre yaz" : "Dolaba göre yaz")}</div>`;
   if (e && v.x != null) o.push(isBolum("Yeri", `<p class="mut">Çizimde sürükleyin ya da ${ad.toLocaleLowerCase("tr")} ortasına kadar olan ölçüyü yazın.</p>` + al("sol", "Soldan", v.x) + al("sag", "Sağdan", Math.round(L - v.x)) +
     al("onden", "Önden", v.onden, `taşın ${e.ad} kenarından kesime${kural && bsTam(f) ? `; boşsa ${isBirimli(kural.onden)}` : ""}`, kural && bsTam(f) ? isYaz(Math.round(kural.onden)) : "") + kagit));
@@ -176,11 +207,12 @@ function bsHayalet() {
   const g = $("ishayalet"), y = IS.koy, f = IS.form; if (!g) return; g.innerHTML = "";
   const tur = y ? y.tur : f.tur, e = y ? y.yer && y.yer.e : f.kenar && isKenar(f.kenar), x = y ? y.yer && y.yer.x : f.v.x, v = y ? {} : f.v; if (!e || x == null) return;
   const k = bsKutu(tur, e, x, v), cizili = !y && f.yazi != null && !(IS.tasi && IS.tasi.basladi) && [...IS.d.kesimler, ...IS.d.bekleyen].some(o => o.yazi === f.yazi), o = [];
-  if (k && !cizili) { const [cx, cy] = isOrta(k.yol); o.push(`<polygon points="${k.yol.map(q => P(...q).map(t => t.toFixed(1)).join(",")).join(" ")}" class="koyulan${bsSigar(k, f && f.yazi) ? "" : " olmaz"}"/><text x="${cx}" y="${cy}" class="kes-ad">${AD[tur].toLocaleUpperCase("tr")}</text>`) }
+  if (k && !cizili) { const [cx, cy] = isOrta(k.yol); o.push(`<polygon points="${k.yol.map(q => P(...q).map(t => t.toFixed(1)).join(",")).join(" ")}" class="koyulan${bsSigar(k, f && f.yazi) ? "" : " olmaz"}"/><text x="${cx}" y="${cy - 14}" class="kes-ad">${AD[tur].toLocaleUpperCase("tr")}</text>`) }
   const {d} = bsYon(e), n = isDis(e), kay = 32 + isTasan(e, n), L = bsBoy(e), q = t => { const p = P(e.sol[0] + d[0] * t, e.sol[1] + d[1] * t); return [p[0] + n[0] * kay, p[1] + n[1] * kay] }, A = q(0), B = q(x), C = q(L);
   const cz = (a, b, yazi) => { const aci = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI, don = aci > 90 ? aci - 180 : aci < -89.9 ? aci + 180 : aci, m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; o.push(`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" class="olcu"/>` + (Math.hypot(b[0] - a[0], b[1] - a[1]) > 34 ? `<text x="${m[0]}" y="${m[1]}" class="olcuyazi" transform="rotate(${don.toFixed(1)} ${m[0]} ${m[1]})">${yazi}</text>` : "")) };
   cz(A, B, isKisa(x)); cz(B, C, isKisa(L - x));
-  if (k && !y && bsTam(f)) { const [p0, p1] = k.yol, u = [(p1[0] - p0[0]) / 3, (p1[1] - p0[1]) / 3], ort = [(e.a[0] + e.b[0]) / 2, (e.a[1] + e.b[1]) / 2], yan = Math.hypot(k.on[0] + u[0] - ort[0], k.on[1] + u[1] - ort[1]) > Math.hypot(k.on[0] - u[0] - ort[0], k.on[1] - u[1] - ort[1]) ? 1 : -1, kay = ([x, y]) => P(x + u[0] * yan, y + u[1] * yan), a = kay(k.on), b = kay([(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2]); cz(a, b, isKisa(k.onden)); [a, b].forEach(t => o.push(`<circle cx="${t[0]}" cy="${t[1]}" r="2" class="olcuuc"/>`)) }      // önden: hangi kenardan ölçüldüğü çizimde görünsün, kenar boyunun yazısına binmesin
+  if (k) { const [cx, cy] = isOrta(k.yol); o.push(`<line x1="${cx}" y1="${cy}" x2="${B[0]}" y2="${B[1]}" class="merkezhat"/>${cizili ? "" : isMerkez(cx, cy)}`) }      // dıştaki ölçü merkeze kadardır
+  if (k && !y && bsTam(f)) o.push(bsMesafeCiz(bsMesafe(k)));
   [A, B, C].forEach(t => o.push(`<circle cx="${t[0]}" cy="${t[1]}" r="3" class="olcuuc"/>`));
   g.innerHTML = o.join("")
 }

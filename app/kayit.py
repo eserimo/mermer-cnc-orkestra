@@ -39,7 +39,7 @@ def is_ismi(metin: str, dxf_ad: str) -> str:
 
 def _ozet(veri: str, no: str, k: dict) -> dict:
     s = k.get("son"); d = [f for f in (s or {}).get("dosyalar", []) if os.path.isfile(os.path.join(veri, f))]
-    return {"no": no, "ad": is_ismi(k["metin"], k["dxf_ad"]), "dxf_ad": k["dxf_ad"], "surum": k["surum"], "degisti": k["degisti"],
+    return {"no": no, "ad": is_ismi(k["metin"], k["dxf_ad"]), "dxf_ad": k["dxf_ad"], "surum": k["surum"], "acildi": k.get("acildi", k["degisti"]), "degisti": k["degisti"],
             "son": {"is": s["is"], "zaman": s["zaman"], "dosyalar": d, "eski": s["metin"].strip() != k["metin"].strip()} if d else None}
 
 
@@ -72,6 +72,30 @@ def listele(veri: str, dxf_b64: str | None = None) -> list[dict]:
         except (ValueError, KeyError, OSError): continue      # bozuk bir kayıt listeyi kapatmasın
         if iz is None or k.get("iz") == iz: out.append(o)
     return sorted(out, key=lambda o: -o["degisti"])
+
+
+_RESIM = {}                                                   # (klasör, no, sürüm) → küçük resim; not değişince sürüm de değişir
+
+
+def _resim(veri: str, no: str, surum: int) -> dict | None:
+    """Kütüphanedeki küçük resim ve ayrıntılar: taşın dış hattı, kesimler, ölçüler. Çizim okunamıyorsa None."""
+    anahtar = (veri, no, surum)
+    if anahtar not in _RESIM:
+        from mermer import isaret
+        try:
+            yol = _yol(veri, no); d = isaret.durum(os.path.join(yol, "olcu.dxf"), _oku(yol)["metin"]); p = [q for k in d["kontur"] for q in k]
+            say = lambda t: sum(o["tur"] == t for o in d["ogeler"])
+            r = {"kontur": d["kontur"], "kesimler": [{"tur": k["tur"], "yol": k["yol"]} for k in d["kesimler"] + d["bekleyen"]], "eksik": len(d["eksik"]), "eviye": say("eviye"), "ocak": say("ocak"), "tas": d["genel"].get("tas"),
+                 "en": round(max(x for x, _ in p) - min(x for x, _ in p)), "boy": round(max(y for _, y in p) - min(y for _, y in p))}
+        except Exception:                                     # bir işin bozuk çizimi kütüphaneyi kapatmasın
+            r = None
+        for a in [a for a in _RESIM if a[:2] == anahtar[:2]]: _RESIM.pop(a, None)
+        _RESIM[anahtar] = r
+    return _RESIM[anahtar]
+
+
+def kutuphane(veri: str) -> list[dict]:
+    return [{**o, "resim": _resim(veri, o["no"], o["surum"])} for o in listele(veri)]
 
 
 def ac(veri: str, no: str) -> dict:

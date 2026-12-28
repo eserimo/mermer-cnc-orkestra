@@ -315,7 +315,7 @@ def ag_adresi(srv):
 # hatası olduğu gibi kullanıcıya gösterilen işlemler
 KULLANICI = {"/api/isaret": lambda v: isaretle(v), "/api/dwg": lambda v: dwg_hazirla(v.get("is")),
              "/api/kayit/yaz": lambda v: kayit.yaz(VERI, v), "/api/kayit/ac": lambda v: kayit.ac(VERI, v.get("no")),
-             "/api/kayit/liste": lambda v: {"isler": kayit.listele(VERI, v.get("dxf_b64")), "dwg": dwg.var()}, "/api/kayit/sil": lambda v: kayit.sil(VERI, v.get("no")) or {"ok": True}}
+             "/api/kayit/liste": lambda v: {"isler": kayit.kutuphane(VERI) if v.get("resimli") else kayit.listele(VERI, v.get("dxf_b64")), "dwg": dwg.var()}, "/api/kayit/sil": lambda v: kayit.sil(VERI, v.get("no")) or {"ok": True}}
 
 
 class H(BaseHTTPRequestHandler):
