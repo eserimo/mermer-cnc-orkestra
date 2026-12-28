@@ -132,6 +132,7 @@ pencere 1200 yer 15+400            (1200 mm geniş, ortası 15 numaradan duvar b
 
 - **Uç yüzü dışarıdan ölçülmüşse:** Tezgahın dayandığı boy dolabının iki noktası ön kenarın dışında kalabilir (gizea 2: 4-5, 3: 4-5, 4: 23-24). Uç, bu noktalardan tezgaha yakın olanından geçer ve duvara diktir; kağıtla farkı en çok 5 mm çıktı.
 - **Dik olmayan mutfak:** Kısa kenarlar ortak eksene değil, komşu uzun duvara göre dik ya da paralel kurulur.
+- **Eğik kısa duvar:** 90 cm'den kısa duvarın bütün noktaları tek doğrudaysa (3 mm) ve eğim 5°'yi geçmiyorsa duvar ölçüldüğü gibi eğik kalır (Alpesin 4-5: 3,4°; mimar da eğik çizdi). Düzlenseydi taş bir ucunda duvara 9 mm girerdi. Noktalar dağınıksa ya da eğim daha büyükse kenar düzlenir (İntema 33-35).
 
 ## 8. Sınama sonuçları
 | Proje | Örtüşme | En büyük sapma | Parçalar (sistem / mimar) | Sonuç |

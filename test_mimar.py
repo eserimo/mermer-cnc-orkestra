@@ -338,3 +338,22 @@ def test_priz_panel_ekine_denk_gelirse_onayda_kalir_ya_da_hata():
 
 def test_kesiksiz_paneller_degismedi():
     assert all(not p.cutouts and "priz" not in p.not_ for p in calistir("marmaris")[1].parts if p.tip == "yan_panel")
+
+
+def _basamakli(kayma, orta=0):
+    """2000 mm tezgah; sol arkada 65 mm basamakla ayrılan 500 mm'lik kısa duvar. kayma: o duvarın sol ucu bu kadar içeride, orta: ortadaki nokta."""
+    P = [(1000, 0), (2000, 0), (2000, 700), (500, 700), (500, 635), (250, 635 - kayma / 2 - orta), (0, 635 - kayma), (0, 0)]
+    k = M.kontur_kur(P, [str(i) for i in range(1, 9)], 0.0)
+    return next(e for e in k.kenarlar if "6" in e.adlar), P
+
+
+def test_egik_olculen_kisa_duvar_egik_kalir():
+    """Alpesin 4-5: düzlenince taş duvarın içine giriyordu. Taş hiçbir ölçü noktasını geçmemeli."""
+    e, P = _basamakli(30)                                       # 3,4 derece
+    assert not e.on and all(abs(M._uzaklik(e.p, e.d, q)) < 1 for q in P[4:7])
+
+
+@pytest.mark.parametrize("kayma, orta", [(60, 0), (30, 9)])     # 6,8 derece; noktalar tek doğruda değil
+def test_dik_pah_ya_da_daginik_nokta_duzlenir(kayma, orta):
+    e, _ = _basamakli(kayma, orta)
+    assert abs(e.d[1]) < 1e-6

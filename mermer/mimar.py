@@ -3,7 +3,8 @@
 Beş gerçek işin (İntema, Zeyden, Lavinia, Onur, Marmaris) mimar finaliyle karşılaştırılarak çıkarılan kurallar:
  1. Ana kenarlar: kontur yalnız uzun yatay/düşey ölçü koşularından kurulur; köşe pahları (lazer köşeye giremez)
     komşu iki kenarın kesişimine uzatılır. Aynı yönde kayan iki koşu arasında gerçek basamak bırakılır.
- 2. Kenar eğimi: kenar eksene zorlanmaz, en çok ölçü uzunluğunun oturduğu doğruya konur.
+ 2. Kenar eğimi: kenar eksene zorlanmaz, en çok ölçü uzunluğunun oturduğu doğruya konur. Kısa duvar da
+    noktaları tek doğrudaysa 5 dereceye kadar eğik kalır (Alpesin).
  3. Ön kenar: Disto ölçüsü ön iç köşede başlar ve biter; o köşeden iki yana, ilk dış köşeye kadar ön (alın) kenardır.
  4. Köşe: L'de köşeyi kısa kol, U'da orta kol alır; ek, köşeyi alan kolun ön çizgisinin uzantısıdır.
  5. Çapraz ek: ön iç köşenin karşısında duvarda da iç köşe varsa ve aradaki mesafe düz ekten kısaysa ek ikisini birleştirir.
@@ -21,6 +22,8 @@ BASAMAK_MIN = 30.0     # mm: aynı yöndeki iki koşu arası fark bundan küçü
 KAPANIS_TOL = 3.0      # derece: ölçülmemiş kapanış çizgisi ancak eksene bu kadar yakınsa kenar sayılır
 UYUM_ON, UYUM = 5.0, 10.0   # mm: noktanın kenar doğrusuna uyma payı (ön kenarda uçtaki sapan nokta sayılmaz)
 EGIM_MAX = 2.5         # derece: daha eğik kısa kenar düzlenir
+DUVAR_EGIM_MAX = 5.0   # derece: noktaları tek doğruda olan kısa duvar buraya kadar ölçüldüğü gibi eğik kalır (Alpesin 4-5: 3,4°)
+DUVAR_UYUM = 3.0       # mm: "tek doğruda" payı; lazerin kendi hatası 1-2 mm
 KOSE_UYARI = 350.0     # mm: bundan uzun pah köşeye çevrilirse uyarılır
 CAPRAZ_ORAN = 0.8
 UZUN_PAY = 150.0       # mm
@@ -132,7 +135,9 @@ def _dogru(kosu, eks, on, sol_ic, dik=False):
         d = (-d[0], -d[1])
     sapma = math.degrees(math.asin(max(-1, min(1, eks[0] * d[1] - eks[1] * d[0]))))
     boy = sum(math.dist(a, b) for a, b in parcalar)
-    duz = dik or (abs(sapma) > EGIM_MAX and boy < 900)
+    # eğik duvar düzlenirse taş bir ucunda duvarın içine girer; noktaları dağınıksa (İntema 33-35) eğim ölçü değil köşe pahıdır
+    egik_duvar = not on and abs(sapma) <= DUVAR_EGIM_MAX and all(abs(_uzaklik(p, d, q)) <= DUVAR_UYUM for q in noktalar)
+    duz = dik or (abs(sapma) > EGIM_MAX and boy < 900 and not egik_duvar)
     if duz:
         d = eks
     if duz:                                          # dışa doğru (iç taraf solda ise dış sağdadır) en uçtaki nokta
