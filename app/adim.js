@@ -89,15 +89,16 @@ function adBosluk() {
 
 const adPanelli = () => { const a = IS.d.genel.arka; return !!a && a.tur === "panel" };
 const adDuvarlar = () => IS.d.kenarlar.filter(e => e.duvar && e.panel);
-const adKisalar = () => adPanelli() ? IS.d.kenarlar.filter(e => e.sec && !e.on && !e.basamak && !e.duvar) : [];      // motor 60 cm'den kısa duvara panel koymaz
+const adDuvarAd = e => e.panel.kisa && !e.panel.kisa_uc && e.panel.u < 200 ? "Köşe dönüşü " + e.tad : "Duvar " + e.tad;
 const adDuvarda = e => IS.d.ogeler.filter(x => x.kenar === e.ad && ["priz", "pencere", "kertik", "davlumbaz"].includes(x.tur));
 function adDuvar() {
   const g = IS.d.genel, ar = g.arka ? g.arka.tur : null, s = IS.arka || ar, o = [adBas("Duvarlar", "Tezgahın arkasına, duvara ne geleceğini seçin.")];
   const ic = isSeg("Duvara ne gelecek", [isDug({y: "arka", v: "panel"}, "Panel", s === "panel"), isDug({y: "arka", v: "cita"}, "Arka çıta", s === "cita"), isDug({y: "arka", v: "yok"}, "Hiçbiri", s === "yok")]) +
     (s === "panel" ? isAlan("g:arka_mm", "Panel yüksekliği", ar === "panel" ? g.arka.mm : null, {not: "tezgah ile üst dolap arası"}) + (ar === "panel" ? isAlan("g:kalinlik_dus", "Taş kalınlığını düş", g.kalinlik_dus || null, {not: "yükseklik dolabın üstünden ölçüldüyse"}) : "") : s === "cita" ? isAlan("g:arka_mm", "Arka çıta yüksekliği", ar === "cita" ? g.arka.mm : null) : "");
   o.push(ar ? isBolum("Duvara ne gelecek?", ic) : adSor(`<p><b>Duvara ne gelecek?</b></p>${ic}`));
-  if (adPanelli() && s === "panel") o.push(isBolum("Hangi duvarlara?", `<p class="mut">Panel gelmeyen duvarı kapatın. Prizi, penceresi ya da farklı ölçüsü olan duvarda "Priz, pencere, ölçü"ye basın.</p>` + adDuvarlar().map(e =>
-    `<div class="duv"><div class="uc"><b>Duvar ${e.ad} <small>${isBirimli(e.u)}</small></b>${isSeg("Duvar " + e.ad, [isDug({y: "duvarpanel", ad: e.ad, v: false}, "Panel", !e.panel.yok), isDug({y: "duvarpanel", ad: e.ad, v: true}, "Yok", e.panel.yok)])}</div>${e.panel.yok ? "" : adDuvarda(e).map(x => `<small>${isOgeYazi(x)}</small>`).join("") + isDug({y: "kenar", ad: e.ad}, "Priz, pencere, ölçü")}</div>`).join("") + (adKisalar().length ? `<p class="mut">${adKisalar().map(e => e.ad).join(", ")}: ${isBirimli(600)}'den kısa olduğu için panel konmaz. Gerekiyorsa "Taş ve ekler" adımında ek parça ekleyin.</p>` : "")));
+  if (adPanelli() && s === "panel") o.push(isBolum("Hangi duvarlara?", `<p class="mut">Panel gelmeyen duvarı kapatın. Prizi, penceresi, cilası ya da farklı ölçüsü olan duvarda "Priz, pencere, ölçü"ye basın.</p>` + adDuvarlar().map(e =>
+    `<div class="duv"><div class="uc"><b>${adDuvarAd(e)} <small>${isBirimli(e.panel.u)}</small></b>${isSeg(adDuvarAd(e), [isDug({y: "duvarpanel", ad: e.tad, v: false}, "Panel", !e.panel.yok), isDug({y: "duvarpanel", ad: e.tad, v: true}, "Yok", e.panel.yok)])}</div>${e.panel.yok ? "" : (isPanelUcu(e.panel) ? `<small>${isPanelUcu(e.panel)}</small>` : "") + adDuvarda(e).map(x => `<small>${isOgeYazi(x)}</small>`).join("") + (e.sec ? isDug({y: "kenar", ad: e.ad}, e.basamak ? "Ölçü" : "Priz, pencere, ölçü") : "")}</div>`).join("")),
+    isGizli("Panel köşeleri", isAlan("g:panel_kal", "Panel kalınlığı", g.panel_kal, {ornek: isYaz(g.panel_kal_son), not: "dış köşede paneller bu kadar uzar ve 45° birleşir"}) + (g.pencere_gonye || IS.d.delikler.some(x => x.tur === "pencere") ? `<div class="a"><span>Pencere kenarları</span></div>${isSeg("Pencere kenarları", [isDug({y: "genelyaz", alan: "pencere_gonye", v: false}, "Düz", !g.pencere_gonye), isDug({y: "genelyaz", alan: "pencere_gonye", v: true}, "45° (söve gelecek)", g.pencere_gonye)])}` : ""), g.panel_kal != null || g.pencere_gonye));
   return o.join("")
 }
 
@@ -111,13 +112,14 @@ function adUzun() {                                          // plakaya sığmay
 function adTas() {
   const g = IS.d.genel;
   return adBas("Taş ve ekler", "Bilmediğinizi boş bırakabilirsiniz; uygulamanın aldığı değer Kontrol adımında yazar.") +
-    isBolum("Taş", isAlan("g:tas_mm", "Taş kalınlığı", g.kalinlik) + isAlan("g:tas_ad", "Taşın adı", null, {yazi: g.tas, birimsiz: 1}) + isAlan("g:serit", "Alın şeridi eni", g.serit, {not: "boşsa taş kalınlığı"}) +
+    isBolum("Taş", isAlan("g:tas_mm", "Taş kalınlığı", g.kalinlik) + isAlan("g:tas_ad", "Taşın adı", null, {yazi: g.tas, birimsiz: 1}) + isAlan("g:serit", "Alın şeridi eni", g.serit, {not: "boşsa taş kalınlığı"}) + isAlan("g:ic_kose", "İç köşe yarıçapı", g.ic_kose, {ornek: "keskin", not: "basamak, davlumbaz ve priz köşeleri"}) +
       isGizli("Plaka ölçüsü", isAlan("g:plaka_w", "Plaka boyu", g.plaka && g.plaka[0], {ornek: isYaz(3200)}) + isAlan("g:plaka_h", "Plaka eni", g.plaka && g.plaka[1], {ornek: isYaz(1600)}), !!g.plaka)) + adUzun() +
-    isBolum("Lazerde olmayan parçalar", `<p class="mut">Ada, pencere altı gibi lazerle ölçülmemiş parça varsa ekleyin.</p>` + isListe(adEkler()) + `<div class="ekle">${isDug({y: "yeni", tur: "ek_parca"}, "+ Ek parça")}${isDug({y: "yeni", tur: "ek_tezgah"}, "+ Ek tezgah")}</div>`) +
-    isBolum("İş", isAlan("g:is_adi", "İş adı", null, {yazi: g.is_adi, birimsiz: 1}))
+    isBolum("Lazerde olmayan parçalar", `<p class="mut">Ada, pencere çevresi, pencere altı gibi lazerle ölçülmemiş parça varsa ekleyin. Delikli, köşesi kesik, 45° birleşen parça da olur.</p>` + isListe(adEkler()) + `<div class="ekle">${isDug({y: "yeni", tur: "ek_parca"}, "+ Ek parça")}${isDug({y: "yeni", tur: "ek_tezgah"}, "+ Ek tezgah")}</div>`) +
+    isBolum("İş", isAlan("g:is_adi", "İş adı", null, {yazi: g.is_adi, birimsiz: 1}) + isAlan("g:parca_adi", "Yer adı", null, {yazi: g.parca_adi, birimsiz: 1, not: "her parçanın üstünde yazar, ör. 1. kat sol"}))
 }
 
 // ── kontrol: final çizime gidecek her değer; yazılmayanın yerine ne alındığı da görünür ──
+const adCila = c => c ? "cilalı: " + [c.sol && "sol" + (c.sol_boy ? " " + isBirimli(c.sol_boy) : ""), c.sag && "sağ" + (c.sag_boy ? " " + isBirimli(c.sag_boy) : ""), c.ust_tam && "üst", c.ust && `üst soldan ${isBirimli(c.ust)}`, c.ust_sag && `üst sağdan ${isBirimli(c.ust_sag)}`, c.kertik && "oyuk kenarları"].filter(Boolean).join(", ") : "";
 function adListe() {
   const d = IS.d, g = d.genel, V = (ad, mm, yerine, ek = "") => mm != null ? [ad, isBirimli(mm) + ek] : [ad, yerine, true], bol = [];
   const isaret = d.noktalar.filter(n => n.isaret).map(n => n.ad), uc = adUclar();
@@ -127,11 +129,11 @@ function adListe() {
   bol.push([1, "Eviye ve ocak", ["eviye", "ocak"].flatMap(t => { const l = d.ogeler.filter(x => x.tur === t); return l.length ? l.flatMap(x => { const c = d.kesimler.find(k => k.yazi === x.yazi); return [[AD[t], isOgeYazi(x).slice(AD[t].length + 1), !x.w], ...(x.w && x.onden == null && c && c.onden != null ? [["– önden", `${isBirimli(c.onden)}, ${c.on_kenar} kenarından (yazılmadı)`, true]] : []), ...(c && bsMesafeYazi(x.yazi) ? [["– taş kenarına", bsMesafeYazi(x.yazi)]] : [])] }) : [[AD[t], g[t] === "yok" ? "yok" : g[t] ? "elle yazılmış" : "seçilmedi", !g[t]]] })]);
   const a = g.arka, du = [a ? a.tur === "yok" ? ["Duvara", "parça gelmiyor"] : [a.tur === "panel" ? "Panel yüksekliği" : "Arka çıta", isBirimli(a.mm) + (g.kalinlik_dus ? `, ${isBirimli(g.kalinlik_dus)} düşülür: ${isBirimli(a.mm - g.kalinlik_dus)}` : "")] : ["Duvara", "seçilmedi", true]];
   if (adPanelli()) adDuvarlar().forEach(e => { const h = e.satir.panel_h, b = e.satir.panel_boy;
-    du.push(["Duvar " + e.ad, e.panel.yok ? "panel yok" : (b ? b.boylar.map(isKisa).join(" + ") + " " + IS.birim : `boy çizimden (${isBirimli(e.u)})`) + (h ? `, yükseklik ${h.sol === h.sag || h.sag == null ? isBirimli(h.sol) : `solda ${isKisa(h.sol)}, sağda ${isBirimli(h.sag)}`}` : "") + (e.satir.cila ? ", cilalı kenar var" : "")]);
+    du.push([adDuvarAd(e), e.panel.yok ? "panel yok" + (e.panel.kisa_uc ? " (kısa uç, yazılmadı)" : "") : [(b ? b.boylar.map(isKisa).join(" + ") + " " + IS.birim : `boy çizimden (${isBirimli(e.panel.u)})`) + (h ? `, yükseklik ${h.sol === h.sag || h.sag == null ? isBirimli(h.sol) : `solda ${isKisa(h.sol)}, sağda ${isBirimli(h.sag)}`}` : ""), isPanelUcu(e.panel), adCila(e.satir.cila)].filter(Boolean).join(", "), e.panel.kisa_uc || !e.panel.yok && !b && (e.panel.sol45 || e.panel.sag45 || e.panel.dayali)]);      // köşe payı kuraldan gelir: yazılmadıysa bakılsın
     if (!e.panel.yok) adDuvarda(e).forEach(x => du.push(["– " + AD[x.tur], isOgeYazi(x).slice(AD[x.tur].length).replace(/^[ ·]+/, "")])) });
-  adKisalar().forEach(e => du.push(["Duvar " + e.ad, `panel konmaz (${isBirimli(e.u)}, ${isBirimli(600)} altı)`, true]));
+  if (adPanelli() && g.pencere_gonye) du.push(["Pencere kenarları", "45°"]);
   bol.push([2, "Duvarlar", du]);
-  bol.push([3, "Taş ve ekler", [...(g.is_adi ? [["İş adı", esc(g.is_adi)]] : []), ...(g.tas ? [["Taş", esc(g.tas)]] : []), V("Taş kalınlığı", g.kalinlik, "yazılmadı"), V("Alın şeridi eni", g.serit, `${isBirimli(g.serit_son)} (yazılmadı)`), g.plaka ? ["Plaka", `${isKisa(g.plaka[0])} × ${isBirimli(g.plaka[1])}`] : ["Plaka", `${isKisa(3200)} × ${isBirimli(1600)} (yazılmadı)`, true], ...(d.uzun_kollar.length ? [["Uzun kolun eki", adBolunur() + (g.uzun_parca == null ? " (yazılmadı)" : adUzunTutmadi() ? `, yazılan ${isBirimli(g.uzun_parca)} tutmadı` : ""), g.uzun_parca == null || adUzunTutmadi()]] : []), ...adEkler().map(x => [AD[x.tur], isOgeYazi(x).slice(AD[x.tur].length + 1)])]]);
+  bol.push([3, "Taş ve ekler", [...(g.is_adi ? [["İş adı", esc(g.is_adi)]] : []), ...(g.tas ? [["Taş", esc(g.tas)]] : []), V("Taş kalınlığı", g.kalinlik, "yazılmadı"), V("Alın şeridi eni", g.serit, `${isBirimli(g.serit_son)} (yazılmadı)`), ["İç köşeler", g.ic_kose ? isBirimli(g.ic_kose) + " yarıçap" : "keskin"], g.plaka ? ["Plaka", `${isKisa(g.plaka[0])} × ${isBirimli(g.plaka[1])}`] : ["Plaka", `${isKisa(3200)} × ${isBirimli(1600)} (yazılmadı)`, true], ...(d.uzun_kollar.length ? [["Uzun kolun eki", adBolunur() + (g.uzun_parca == null ? " (yazılmadı)" : adUzunTutmadi() ? `, yazılan ${isBirimli(g.uzun_parca)} tutmadı` : ""), g.uzun_parca == null || adUzunTutmadi()]] : []), ...adEkler().map(x => [AD[x.tur], isOgeYazi(x).slice(AD[x.tur].length + 1)])]]);
   return bol
 }
 function adKontrol() {

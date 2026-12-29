@@ -69,6 +69,8 @@ Katmanlar altı dosyada da aynı; `tezgah_plani.dxf` bu düzende yazılır:
 - **Plakadan uzun şerit:** Eşit parçalara bölünür.
 
 - **Duvar paneli:** Duvar plakaya sığıyorsa panel tek parça, tezgah ekinin üstünden geçse bile (Lavin 1444 ve 1527). Sığmıyorsa ek, tezgahın ek yerine gelir (z-o: 2874). Yükseklik duvardan duvara değişebilir (Lavin: 60 cm, ocak duvarında 120 cm).
+- **Panel boyu, köşelerde:** Panel ölçülen duvar boyundan başlar. İç köşede duvar payı kadar içeriden, dış köşede panel kalınlığı (20 mm) kadar uzun ve 45° kesilir. Yan duvarın paneli arka panele dayandığı için panel kalınlığı kadar kısadır. Mimarın 17 paneliyle fark en çok 11 mm. Kesin kuralı dosyalardan çıkmadığı için Kontrol adımı bu boyları turuncu gösterir; `panel 18-19: 573` ile elle yazılır.
+- **Köşe dönüşü:** 60 cm'den kısa duvarın iki yanı da duvarsa ona da panel gelir (kolon yanı, niş). Ön kenara bitişik kısa uca kendiliğinden gelmez; gelecekse `panel var: 22-23` yazılır.
 
 ## 6. Boşluklar
 - **Alttan eviye:** ön kenardan 105 mm (Marmaris 104,7, Lavin 105,3, İntema 114,9). Arkasında, planda, ortası 54 mm geride Ø35 musluk deliği.
@@ -117,6 +119,15 @@ pencere 643 duvar 8-12 soldan 1200 tezgahtan 285   (pencerenin sol kenarı panel
 davlumbaz 700 duvar 8-12 soldan 900   (davlumbazın sol kenarı panelin sol ucundan)
 kertik 45x315 duvar 9-12 soldan 0  (panelin üst kenarından oyuk: en x derinlik)
 cila duvar 15-19 sol üst 212       (görünen panel kenarı; `üst 212` = üst kenarın soldan 212 mm'si)
+cila duvar 18-19 sağ üst sağdan 360   (sağdan başlayan cila; `üst soldan 120 üst sağdan 150` iki uç, `sol 281` yanın üstten 281 mm'si, `kertik` oyuğun kenarları)
+panel var: 22-23                   (kendiliğinden panel gelmeyen kısa uca panel)
+panel kalınlığı 12 mm              (yazılmazsa 20; köşedeki panel boylarını etkiler)
+iç köşe r5                         (basamak, davlumbaz ve prizlerin iç köşesi; yazılmazsa keskin)
+pencere kenarı 45                  (pencere oyuğunun kenarları 45°, çevre parçaları gelecekse)
+parça adı: 1. kat sol              (her parçanın üstünde yazar)
+ek parça 954x110-93 45: alt ad: pencere sol      (lazerde olmayan parça; sağ ucu 93)
+ek parça 2 adet 900x600 delik 520x490 r5 soldan 190 alttan 55 cila: alt   (delikli ada)
+ek parça 2890x600 duvara 45: sol cila: üst oyuk üst soldan 1116 643x316   (`duvara` = altı tezgaha oturur; `oyuk` kenar ortasında, `kertik sağ üst 900x367` köşede)
 eviye 760x440 r15 alttan kenar 2-5 soldan 1160 ortası   (dolap yerine eviyenin ortası ölçüldüyse)
 eviye kenar 2-5 soldan 600 dolap 1125   (kesim ölçüsü yazılmazsa delik açılmaz, dolabın yeri kesik çizgiyle gösterilir ve onay istenir)
 ocak 560x490 r5 kenar 18-19 sağdan 20 dolap 565 sola 60
@@ -151,6 +162,21 @@ Parça parça karşılaştırma (`python -m mermer.final_dogrula`, mimarın fina
 | zeyden2 | %99,8 | 2539 + 2876 + 379 / 2540 + 2878 + 381 | 6 mm |
 | marmaris | %99,8 | 3081 + 2094 + 1865 / 3081 + 2095 + 1859 | 5 mm |
 
+Mimarın 7 final dosyasındaki 150 parçanın hepsi uygulamadan çizdirilip karşılaştırıldı (tezgah, panel, alın, ada, pencere çevresi; ölçü, delik, 45° işareti ve yazılar):
+
+| İş | Mimarın parçası | Lazer ve kısa nottan çıkan | `ek parça` satırıyla çizilen | Sınırı aşan |
+|---|---|---|---|---|
+| Alpesin | 11 | 6 | 5 | |
+| Esma | 25 | 4 | 21 | |
+| İntema | 29 | 3 | 26 | bir tezgah 3,7 mm; bir eviyenin yeri 18 mm |
+| Lavin | 19 | 6 | 13 | |
+| Marmaris | 48 | 7 | 41 | hafif çarpık 6 tezgah, 2–7,5 mm |
+| Zeyden | 6 | 2 | 4 | |
+| z-o | 12 | 9 | 3 | |
+
+- **Lazer ve nottan çıkan 37 parça:** parçalar üst üste en iyi oturtulduğunda kenar farkı en çok 5,9 mm (toplam boy farkı bunun iki katına çıkabilir); delik yeri farkı en çok 8,8 mm (İntema'daki eviye dışında). Panel boyları ve cihaz yerleri notta mimarın ölçüsüyle yazıldı.
+- **`ek parça` ile çizilen 113 parça:** ölçüleri mimarın dosyasından alınıp nota yazıldı; sınır 1 mm. Bu, uygulamanın o parçayı çizebildiğini gösterir, ölçüyü kendisinin bulduğunu göstermez. Çoğu ham boy alın şeridi (mimar 3250–3400 çiziyor, sistem plaka boyunda keser), ada, pencere çevresi ve lazer dosyası elimizde olmayan kattır.
+
 **Dikkat:** Kurallar bu işlerden çıkarıldı; notlardaki cihaz ölçüsü ve yeri, uzatma, taşma ve plaka boyu da mimarın finalinden alındı.
 Bu yüzden tablo bağımsız bir sınama değildir. Yeni bir işte, final görülmeden denenmelidir.
 
@@ -159,7 +185,8 @@ Bu yüzden tablo bağımsız bir sınama değildir. Yeni bir işte, final görü
 ## 9. Henüz anlaşılmayanlar
 - **Ön taşmanın nedeni:** 6 ile 30 mm arasında; hangi işte neden o sayının seçildiği dosyalardan çıkmıyor.
 - **Arka çıta kapsamı:** Mimarın çok kısa duvar kenarlarına çıta koyup koymadığı. Sistem 200 mm'den uzun her duvar kenarına koyuyor.
-- **Ölçü dışı parçalar:** Tezgah arası panelleri nottaki yükseklikle üretilir; yan paneller ve adalar ölçüde yok, üretilmez. Pencere, priz ve panelsiz duvar nota yazılır; yazılmazsa duvar dolu panel çıkar. Pencerenin çevre parçaları (Lavin'de 8 küçük parça) ve pencere kenarındaki 45° işaretleri çizilmez.
+- **Ölçü dışı parçalar:** Yan panel, ada ve pencere çevresi lazerde olmadığı için kendiliğinden çıkmaz; `ek parça` satırıyla ya da **Taş ve ekler** adımındaki formla eklenir. Pencere, priz ve panelsiz duvar nota yazılır; yazılmazsa duvar dolu panel çıkar.
+- **Panel boyu:** Köşelerde mimarın paneli bizimkinden en çok 11 mm uzun ya da kısa; hangi köşede ne kadar pay bıraktığı dosyalardan çıkmıyor.
 - **Marmaris sol uç:** Uç, tezgahın önündeki 3 ve 4 numaralı noktalarla hizalı (duvardan 40 mm içeride). Muhtemelen önündeki engele göre; tek örnek olduğu için nota yazılır (`taşma 5-6: -40`).
 - **Zeyden:** Mimarın kısa kolu ölçüden yaklaşık 510 mm uzun; nedeni bilinmiyor.
 - **İntema ek yeri seçimi:** Mimar 660 mm, sistem 688 mm.

@@ -81,22 +81,22 @@ MARMARIS = "examples/marmaris/marmaris_2d.dxf"
 
 @pytest.mark.parametrize("yol,n", NOTLAR, ids=lambda x: os.path.basename(x))
 def test_gosterilen_bolunus_motorun_kestigiyle_ayni(yol, n):
-    d = I.durum(yol, oku(n)); _, p = parcalar(yol, oku(n)); boy = [max(q[2], q[3]) for q in p if q[1] == "tezgah"]
+    d = I.durum(yol, oku(n)); _, p = parcalar(yol, oku(n)); boy = [(q[2], q[3]) for q in p if q[1] == "tezgah"]      # kısa ekin derinliği boyundan büyük olabilir
     for k in d["uzun_kollar"]:
         for v in k["parcalar"]:
-            i = min(range(len(boy)), key=lambda i: abs(boy[i] - v)); assert abs(boy.pop(i) - v) < 0.2, (v, boy)
+            i = min(range(len(boy)), key=lambda i: min(abs(x - v) for x in boy[i])); assert min(abs(x - v) for x in boy.pop(i)) < 0.2, (v, boy)
     s = ekran(YURU, d=d)["hepsi"]; var = bool(d["uzun_kollar"]) or d["genel"]["uzun_parca"] is not None
     assert ('data-f="g:uzun_parca"' in s[3]) == var and ("Uzun kolun eki" in s[4]) == bool(d["uzun_kollar"])
 
 
 def test_uzun_parca_ekrandan_yazilir_ve_silinir():
     m = oku(MARMARIS.replace(".dxf", "_not.txt")); bos = I.uygula(MARMARIS, m, {"is": "genel", "alan": "uzun_parca", "deger": None})
-    assert "uzun" not in bos and I.durum(MARMARIS, bos)["uzun_kollar"][0]["parcalar"] == [2940.0, 2006.3]
+    assert "uzun" not in bos and I.durum(MARMARIS, bos)["uzun_kollar"][0]["parcalar"] == [2940.0, 2000.2]
     y = I.uygula(MARMARIS, bos, {"is": "genel", "alan": "uzun_parca", "deger": 3081}); s = y.splitlines()
     assert s[s.index("uzun parça 3081") - 1].startswith("plaka") and sorted(s) == sorted(m.strip().splitlines())
-    d = I.durum(MARMARIS, y); assert d["genel"]["uzun_parca"] == 3081 and d["uzun_kollar"][0]["parcalar"] == [3081.0, 1865.3] and not any("uzun" in x["yazi"] for x in d["elle"])
-    h = ekran(YURU, d=d)["hepsi"]; assert "308,1 + 186,5" in h[3] and "308,1 + 186,5" in h[4] and "tutmadı" not in h[3] + h[4]
-    h = ekran(YURU, d=I.durum(MARMARIS, bos))["hepsi"]; assert "294 + 200,6" in h[3] and "294 + 200,6 cm (yazılmadı)" in h[4]
+    d = I.durum(MARMARIS, y); assert d["genel"]["uzun_parca"] == 3081 and d["uzun_kollar"][0]["parcalar"] == [3081.0, 1859.2] and not any("uzun" in x["yazi"] for x in d["elle"])
+    h = ekran(YURU, d=d)["hepsi"]; assert "308,1 + 185,9" in h[3] and "308,1 + 185,9" in h[4] and "tutmadı" not in h[3] + h[4]
+    h = ekran(YURU, d=I.durum(MARMARIS, bos))["hepsi"]; assert "294 + 200" in h[3] and "294 + 200 cm (yazılmadı)" in h[4]
     assert "uzun parça 3000" in I.uygula(MARMARIS, "plaka 3100x1520\nuzun parça ___   # en uzun kenar", {"is": "genel", "alan": "uzun_parca", "deger": 3000}).splitlines()
     for v in (30, 9000):
         with pytest.raises(ValueError, match="Uzun parça boyu"): I.uygula(MARMARIS, bos, {"is": "genel", "alan": "uzun_parca", "deger": v})
@@ -105,7 +105,7 @@ def test_uzun_parca_ekrandan_yazilir_ve_silinir():
 def test_uzun_parca_tutmazsa_soylenir_plaka_boyu_uce_bolmez():
     m = oku(MARMARIS.replace(".dxf", "_not.txt")); yaz = lambda x: m.replace("uzun parça 3081", x)
     for v in (3090, 3095, 3500):                                 # 3100'lük plakadan net 3090 çıkar
-        d = I.durum(MARMARIS, yaz(f"uzun parça {v}")); h = ekran(YURU, d=d)["hepsi"]; assert d["uzun_kollar"][0]["parcalar"] == [3090.0, 1856.3], v
+        d = I.durum(MARMARIS, yaz(f"uzun parça {v}")); h = ekran(YURU, d=d)["hepsi"]; assert d["uzun_kollar"][0]["parcalar"] == [3090.0, 1850.2], v
         assert ("tutmadı" in h[3]) == ("tutmadı" in h[4]) == (v > 3090), v
     s, p = parcalar(MARMARIS, yaz("uzun parça 3090")); assert s == "hazir" and sum(q[1] == "tezgah" for q in p) == 3
     for x, v in (("uzun parça 308,1 cm", 3081), ("uzun parça: 3081 mm", 3081), ("uzun parça 308,1", None), ("uzun parça ___", None)):

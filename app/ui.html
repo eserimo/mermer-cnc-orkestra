@@ -90,6 +90,7 @@ canvas{width:100%;height:460px;border-radius:10px;cursor:grab;touch-action:none;
 #isadim{display:flex;gap:6px;margin:0 0 12px}#isadim button{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:8px;padding:8px;border-radius:8px;font-size:13px;color:var(--mut)}#isadim i{flex:none;width:22px;height:22px;line-height:22px;border-radius:50%;background:var(--chip);font-style:normal;font-size:12px;font-weight:600;text-align:center}
 #isadim .su{border-color:var(--acc);color:var(--ink);font-weight:600}#isadim .su i{background:var(--acc);color:var(--panel)}#isadim .bitti i{background:var(--ok);color:var(--panel)}#isadim .eksikli i{background:var(--warn);color:var(--panel)}
 .adbas{outline:0;margin-bottom:12px;scroll-margin-top:70px}.adbas>b{font-size:16px}.adbas p{color:var(--mut);font-size:13px;margin:4px 0 0!important}.adbas p b{color:var(--ink)}.adalt{display:flex;flex-wrap:wrap;align-items:center;gap:8px;border-top:1px solid var(--line);padding-top:12px}.adalt [data-ana]{flex:1}.adalt small{flex-basis:100%}
+.ekp{border-top:1px solid var(--line);margin-top:8px;padding-top:2px}.ekp .oge{border-bottom:0}#ekcizim{margin:0 0 6px}#ekcizim svg{display:block;max-width:100%}#ekcizim .tas{fill:var(--chip);stroke:var(--ink);stroke-width:1.4}#ekcizim .dlk{fill:var(--panel);stroke:var(--ink);stroke-width:1.2}#ekcizim line{stroke-width:4}#ekcizim line.gon{stroke:var(--dis)}#ekcizim line.cil{stroke:var(--acc);stroke-width:7;opacity:.55}#ekcizim b.gon{color:var(--dis)}#ekcizim b.cil{color:var(--acc)}
 .duv{border-bottom:1px solid var(--line);padding:6px 0 10px}.duv .uc>b{font-size:13px;font-weight:600}.duv>small{margin:0 0 4px}.duv>button{padding:4px 10px;font-size:12px}
 .konbas{display:flex;justify-content:space-between;align-items:center}.konbas h3{margin:0!important}.konbas button{padding:3px 8px;font-size:12px}.kon dl{margin:6px 0 0;font-size:13px}.kon dl div{display:flex;gap:10px;padding:3px 0}.kon dt{flex:0 0 38%;color:var(--mut)}.kon dd{flex:1;min-width:0;margin:0;font-weight:600;overflow-wrap:anywhere}.kon .vars dd,.adbas p .vars{color:var(--warn)}
 @media (max-width:800px){#isadim button{flex:0 1 auto;padding:8px 10px}#isadim button:not(.su) span{display:none}#isadim .su{flex:1}}
@@ -129,9 +130,16 @@ a{color:var(--acc)}
    <tr><td>açık uç: 4-7 / açık uç yok</td><td>Duvara dayanmayan uçlar</td></tr>
    <tr><td>ön taşma 20</td><td>Ön kenarın dolaptan dışarı payı (mm)</td></tr><tr><td>taşma 4-7: 0</td><td>Yalnız bu kenar için; eksi sayı içeri alır</td></tr>
    <tr><td>taş: Milet 4 cm</td><td>Taşın adı ve kalınlığı; alın şeridinin eni buradan gelir</td></tr><tr><td>alın şeridi 25,5 mm</td><td>Şerit eni taş kalınlığından farklıysa</td></tr><tr><td>şerit 1700x50</td><td>Ek düz şerit</td></tr><tr><td>ek parça 880x238,5</td><td>Lazerde olmayan düz parça (pencere altı gibi)</td></tr>
+   <tr><td>ek parça 954x110-93 45: alt cila: üst ad: pencere sol</td><td>Bir ucu dar parça; 45° birleşen ve cilalı kenarları, çizimde yazacak yeri</td></tr>
+   <tr><td>ek parça 2357x1065 delik 881x491 r5 soldan 738 alttan 85</td><td>Delikli parça. Köşesi kesikse: kertik sağ üst 900x367 (dik oyuk) ya da köşe sağ alt 68x207 (pah). Kenar ortasındaysa: oyuk üst soldan 1116 643x316</td></tr>
+   <tr><td>ek parça 968x583 duvara cila: üst sağdan 523</td><td>Duvara gelen ayrı parça: altı tezgaha oturur, üst kenarın sağdan 523 mm'si cilalı</td></tr>
+   <tr><td>parça adı: 1. kat sol</td><td>Her parçanın üstünde yazar; aynı işte birden çok mutfak varsa karışmaz</td></tr>
+   <tr><td>iç köşe r5</td><td>Basamak, davlumbaz ve priz köşelerinin yarıçapı; yazılmazsa keskin</td></tr>
    <tr><td>tezgah arası 50 cm / arka çıta 4 cm / arka yok</td><td>Duvara gelecek parça</td></tr>
    <tr><td>davlumbaz 700 yer 8-9</td><td>Eni ve yeri; 20 cm çıkıntı ile 50 cm üst parça kendiliğinden eklenir</td></tr><tr><td>davlumbaz üstü yok</td><td>Üst parça istenmiyorsa</td></tr>
-   <tr><td>panel 5-12: 613+2874</td><td>Panel boyları, soldan sağa</td></tr><tr><td>panel yok: 3-4</td><td>Panel gelmeyen duvar</td></tr>
+   <tr><td>panel 5-12: 613+2874</td><td>Panel boyları, soldan sağa</td></tr><tr><td>cila duvar 18-19 sağ üst sağdan 360</td><td>Panelin görünen, cilalanacak kenarları: sağ yanın tamamı, üst kenarın sağdan 360 mm'si. Sayı yazılmazsa kenarın tamamı; "kertik" pencere ve oyuk kenarları</td></tr>
+   <tr><td>panel yok: 3-4</td><td>Panel gelmeyen duvar ya da köşe dönüşü</td></tr><tr><td>panel var: 22-23</td><td>Ön kenarın yanındaki kısa uca da panel gelecekse</td></tr>
+   <tr><td>panel kalınlığı 12 mm</td><td>Dış köşede paneller bu kadar uzar ve 45° birleşir; yazılmazsa 20 mm</td></tr><tr><td>pencere kenarı 45</td><td>Pencerenin panel kenarları 45° (söve gelecekse)</td></tr>
    <tr><td>panel yüksekliği 6-8: 120 cm</td><td>Yalnız bu duvarın paneli farklı yükseklikteyse</td></tr>
    <tr><td>pencere 643 yer 14+220 tezgahtan 285</td><td>Eni 643, ortası 14 numaradan 220 mm ileride, altı tezgahtan 285 mm yukarıda; altında panel kalır</td></tr>
    <tr><td>pencere: 14-19</td><td>Pencere tezgaha kadar iniyorsa: bu aralığa hiç panel gelmez</td></tr>

@@ -21,7 +21,8 @@ def _olcu_ciz(msp, a, b, uzak):
                         override={"dimtxt": 40, "dimasz": 25, "dimdec": 0, "dimlfac": 1.0, "dimexe": 15, "dimexo": 10, "dimclrd": 256, "dimclre": 256, "dimclrt": 256}).render()
 
 
-def plan_ciz(kontur, parcalar, ek_cizgileri, noktalar, numaralar, yol_dxf, baslik="", kenarlar=None, ayar=None, cizgiler=None, bekleyen=()):
+def plan_ciz(kontur, parcalar, ek_cizgileri, noktalar, numaralar, yol_dxf, baslik="", kenarlar=None, ayar=None, cizgiler=None, bekleyen=(), liste=()):
+    from .parca import kontur_yaz
     ayar = ayar or {}
     doc = ezdxf.new("R2010", setup=True); doc.header["$INSUNITS"] = 4; doc.header["$LTSCALE"] = 40
     if "HIDDEN" not in doc.linetypes:
@@ -47,7 +48,7 @@ def plan_ciz(kontur, parcalar, ek_cizgileri, noktalar, numaralar, yol_dxf, basli
             msp.add_line(a, b, dxfattribs={"layer": "45" if any(l.distance(m) < 1 for l in alin) else "0"})
             _olcu_ciz(msp, a, b, -110 if ccw else 110)
         for r in t.interiors:
-            g = Polygon(r); msp.add_lwpolyline(list(r.coords)[:-1], close=True, dxfattribs={"layer": "0"})
+            g = Polygon(r); kontur_yaz(msp, r, layer="0")
             onu = min((b["on_yeri"] for b in ayar.get("bosluklar", []) if b.get("on_yeri")), key=lambda p: g.distance(Point(p)), default=None)
             _bosluk_olcusu(msp, t, g, alin, onu)
             c = g.centroid; w, h = _olcu(g)
@@ -74,6 +75,11 @@ def plan_ciz(kontur, parcalar, ek_cizgileri, noktalar, numaralar, yol_dxf, basli
                            f"TEZGAH ARASI {ayar['panel_mm'] / 10:g} CM" if ayar.get("panel_mm") else f"ARKA ÇITA {ayar['cita_mm'] / 10:g} CM" if ayar.get("cita_mm") else "ARKA YOK")):
         msp.add_lwpolyline([(x0, y - i * 80), (x0 + 1800, y - i * 80), (x0 + 1800, y - (i + 1) * 80), (x0, y - (i + 1) * 80)], close=True, dxfattribs={"layer": "0"})
         yaz(s, 45, (x0 + 20, y - i * 80 - 62), "45" if i == 3 else "0")
+    for i, s in enumerate(("KIRMIZI KENAR / YARIM DAİRE: 45° GÖNYE", "alt: TEZGAHA OTURAN KENAR", "i: CİLALI KENAR (SAYI: CİLALI BOY, CM)") if liste else ()):
+        yaz(s, 32, (x0 + 1860, y - i * 62 - 45))
+    if liste:
+        from .liste import kesim_listesi
+        kesim_listesi(msp, liste, x1 + 900, y1)
     doc.saveas(yol_dxf)
     return doc
 

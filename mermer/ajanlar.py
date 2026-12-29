@@ -158,7 +158,8 @@ class TasarimAjani(Ajan):
     ad = "Tasarım"
     def calis(self, b: Baglam):
         if b.leica is not None:
-            from .leica import tasarla, aksesuarlar, paneller, ek_tezgah
+            from .leica import tasarla, aksesuarlar, panel_parcalari, ek_tezgah
+            from .parca import ic_kose, serbest_parca, cila_yazisi, yan_kenarlari, YAN_AD
             from .model import Part, ALIN, SUPURGELIK, YAN_PANEL
             from .plan import plan_ciz
             from shapely.geometry import Polygon as _P, LineString
@@ -171,14 +172,14 @@ class TasarimAjani(Ajan):
             for tur, g in bekleyen:
                 if not any(p.contains(g.buffer(-25, join_style=2)) for p in parcalar):      # çanak dolabın yanlarından en az bu kadar içeridedir
                     b.sorunlar.append(Sorun("kritik", self.ad, f"{tur.capitalize()} dolabı tezgah ekine denk geliyor; kesim ölçüsünü yazın ya da ek yerini değiştirin ('uzun parça 3081')"))
-            b.parts, kayit = [], []
+            b.parts, kayit = [], []; r5 = b.leica.ayar.get("ic_kose") or 0.0
             for i, p in enumerate(parcalar, 1):
                 from shapely import affinity as _af
                 q = _af.rotate(p, -acilar[i - 1], origin=(0, 0))        # parçayı kendi eksenine çevir (sıkı kutu)
                 al = [s for a in alinlar for g in [a.intersection(p.exterior.buffer(0.5))]
                       for s in getattr(g, "geoms", [g]) if s.geom_type == "LineString" and s.length > 30]
                 al = [_af.rotate(s, -acilar[i - 1], origin=(0, 0)) for s in al]
-                pt = Part(f"T{i}", TEZGAH, _P(q.exterior), [_P(r) for r in q.interiors], 20, False,
+                pt = Part(f"T{i}", TEZGAH, ic_kose(_P(q.exterior), r5), [_P(r) for r in q.interiors], 20, False,
                           f"Leica kontur parçası {i}", al,
                           [(tur, _af.rotate(g.intersection(p), -acilar[i - 1], origin=(0, 0))) for tur, g in bekleyen if p.contains(g.centroid)]).normalized()
                 for tur, _ in pt.bekleyen: pt.not_ += f"; {tur} kesimi bekliyor"
@@ -191,8 +192,16 @@ class TasarimAjani(Ajan):
                 b.parts.append(Part(f"{ {'alin': 'A', 'serit': 'S'}.get(tip, 'C') }{j}".replace(" ", ""), ALIN if tip == "alin" else SUPURGELIK,
                                     _P([(0, 0), (uz, 0), (uz, en), (0, en)]), [], 20, False, ad,
                                     [LineString([(0, 0), (uz, 0)])] if tip == "alin" else []))
-            for j, (g, ad) in enumerate(paneller(b.leica, sl.w - 2 * b.trim, cizgiler), 1):
-                b.parts.append(Part(f"P{j}", YAN_PANEL, _P(g.exterior), [_P(r) for r in g.interiors], 20, False, ad).normalized())
+            for j, d in enumerate((d for d in b.leica.ayar.get("ek_parca") or () for _ in range(d["adet"])), 1):       # yamuk söve, delikli ada, köşesi kesik parça
+                try: g, delik, gon, cila = serbest_parca(d)
+                except ValueError as e:
+                    b.sorunlar.append(Sorun("kritik", self.ad, str(e))); continue
+                if d["duvar"]: cila = [("alt", s) for s in yan_kenarlari(g, "alt")[:1]] + cila       # duvara gelen parça: altı tezgaha oturur
+                b.parts.append(Part(f"X{j}", YAN_PANEL if d["duvar"] else SUPURGELIK, ic_kose(g, r5), delik, 20, False, "Ek parça (not)" + (f": {d['ad']}" if d["ad"] else "") + (f"; 45°: {', '.join(YAN_AD[y] for y in d['gonye'])}" if d["gonye"] else "") + cila_yazisi(d["cila"]), gon, yazilar=cila, ad=d["ad"]))
+            for j, d in enumerate(panel_parcalari(b.leica, sl.w - 2 * b.trim, cizgiler), 1):
+                g = d["kontur"]; b.parts.append(Part(f"P{j}", YAN_PANEL, _P(g.exterior), [_P(r) for r in g.interiors], 20, False, d["not"], d["alin"], yazilar=d["yazilar"]).normalized())
+            for p in b.parts:                                  # yer adı ("1. kat sol"): kendi adı olmayan bütün parçalara yazılır, şeritler dışında
+                if b.leica.ayar.get("parca_adi") and not p.ad and p.id[0] not in "AS": p.ad = b.leica.ayar["parca_adi"]
             if b.leica.ayar.get("panel_mm"):
                 b.sorunlar.append(Sorun("uyari", self.ad, ("Duvar panellerinde yalnız nota yazılan pencere ve priz delikleri var; eksik olmadığını kontrol edin" if b.leica.ayar.get("kesik") or b.leica.ayar.get("kesik_sol") or b.leica.ayar.get("kesik_alt") or b.leica.ayar.get("pencere") or b.leica.ayar.get("pencere_sol") else "Notta pencere ve priz yok, duvar panelleri dolu çizildi; varsa nota ekleyin") + ". Pencerenin çevre parçaları (yan, alt, üst) çizilmez, 'ek parça' ile yazılır"))
             b.ekler = cizgiler
@@ -200,10 +209,10 @@ class TasarimAjani(Ajan):
             os.makedirs(b.cikti_dizin, exist_ok=True)
             plan = os.path.join(b.cikti_dizin, "tezgah_plani.dxf")
             plan_ciz(b.leica.kontur, kayit, cizgiler, b.leica.noktalar, b.leica.numaralar, plan, b.spec.get("proje", ""),
-                     kenarlar=b.leica.kenarlar, ayar={**b.leica.ayar, "bosluklar": [t for _, t in b.leica.bosluklar]}, cizgiler=b.leica.cizgiler, bekleyen=b.leica.bekleyen)
+                     kenarlar=b.leica.kenarlar, ayar={**b.leica.ayar, "bosluklar": [t for _, t in b.leica.bosluklar]}, cizgiler=b.leica.cizgiler, bekleyen=b.leica.bekleyen, liste=b.parts)
             b.dosyalar_plan = [plan]
             n_ek = len(b.leica.ayar.get("ek_tezgah") or ()); n_t = len(parcalar) + n_ek
-            self.bilgi(f"{len(b.leica.tezgahlar) + n_ek} tezgah {n_t} parçaya bölündü, {len(b.parts) - n_t} alın/çıta şeridi eklendi, toplam ek {ek_top:.0f} mm; plan çizimi hazır")
+            self.bilgi(f"{len(b.leica.tezgahlar) + n_ek} tezgah {n_t} parçaya bölündü, {len(b.parts) - n_t} alın, çıta ve panel eklendi, toplam ek {ek_top:.0f} mm; plan çizimi hazır")
             return
         if b.spec.get("_dxf"):
             self.bilgi("Parçalar DXF'ten geldi, tasarım atlandı"); return

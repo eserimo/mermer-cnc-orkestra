@@ -1,15 +1,14 @@
 """Final kesim çizimi: mimarın teslim ettiği düzende tek DXF.
 
 Mimarın dosyalarındaki gibi parça konturları ve boşluklar "0" katmanında, alınlı (45° gönye) kenarlar
-"HIDDEN" katmanında kırmızı yarım daireyle, parça adları yazıyla; plakalar yan yana dizilir."""
+"HIDDEN" katmanında kırmızı yarım daireyle, parça adları yazıyla; panelde tezgaha oturan kenar 'alt', cilalı kenar
+'i' (yanında cilalı boy, cm). Yuvarlak köşeler gerçek yaydır. Plakalar yan yana dizilir."""
 from __future__ import annotations
-import math
 import ezdxf
 from ezdxf.enums import TextEntityAlignment
 from shapely import affinity
 from .nesting import placed_geom
-
-YAY_R = 45.5
+from .parca import isaret_yaz, kontur_yaz
 
 
 def _tasi(g, pl, dx):
@@ -33,27 +32,18 @@ def final_ciz(layouts, yol: str, baslik: str = "", notlar=()):
         for pl in l.placements:
             out, cuts = placed_geom(pl)
             out = affinity.translate(out, dx, 0)
-            msp.add_lwpolyline(list(out.exterior.coords)[:-1], close=True, dxfattribs={"layer": "0"})
-            for c in cuts:
-                msp.add_lwpolyline(list(affinity.translate(c, dx, 0).exterior.coords)[:-1], close=True, dxfattribs={"layer": "0"})
+            kontur_yaz(msp, out, layer="0")
+            for c in cuts: kontur_yaz(msp, affinity.translate(c, dx, 0), layer="0")
             for tur, g in pl.part.bekleyen:                          # kesim ölçüsü bilinmeyen eviye/ocak: dolabın yeri kesik çizgi
                 g = _tasi(g, pl, dx); q = list(g.exterior.coords)[:-1]
                 msp.add_lwpolyline(q, close=True, dxfattribs={"layer": "HIDDEN", "linetype": "DASHED", "ltscale": 40})
                 x0, y0, x1, y1 = out.bounds; dik = (y1 - y0) > (x1 - x0)
                 msp.add_text(f"{'EVİYE' if tur == 'eviye' else 'OCAK'} KESİMİ BEKLİYOR", height=28, rotation=90 if dik else 0, dxfattribs={"layer": "HIDDEN"}).set_placement(
                     (g.centroid.x + (110 if dik else 0), g.centroid.y - (0 if dik else 110)), align=TextEntityAlignment.MIDDLE_CENTER)
-            for a in pl.part.alin:
-                g = _tasi(a, pl, dx); (x0, y0), (x1, y1) = g.coords[0], g.coords[-1]
-                m = ((x0 + x1) / 2, (y0 + y1) / 2); L = math.dist((x0, y0), (x1, y1)) or 1
-                n = (-(y1 - y0) / L, (x1 - x0) / L)                  # parçanın içine bakan yarım daire
-                from shapely.geometry import Point
-                if not out.contains(Point(m[0] + n[0] * 3, m[1] + n[1] * 3)):
-                    n = (-n[0], -n[1])
-                t = math.degrees(math.atan2(n[1], n[0]))
-                msp.add_arc(m, min(YAY_R, L / 2), t - 90, t + 90, dxfattribs={"layer": "HIDDEN"})
+            isaret_yaz(msp, out, [_tasi(a, pl, dx) for a in pl.part.alin], [(y, _tasi(k, pl, dx)) for y, k in pl.part.yazilar])
             c = out.representative_point(); kisa = min(pl.part.w, pl.part.h)
             x0, y0, x1, y1 = out.bounds
-            msp.add_text(f"{pl.part.id} {pl.part.w:.0f}x{pl.part.h:.0f}", height=max(12, min(45, kisa * 0.4)),
+            msp.add_text(f"{pl.part.id} {pl.part.w:.0f}x{pl.part.h:.0f}" + (f" {pl.part.ad}" if pl.part.ad else ""), height=max(12, min(45, kisa * 0.4)),
                          rotation=90 if (y1 - y0) > (x1 - x0) else 0, dxfattribs={"layer": "YAZI"}).set_placement(
                 (c.x, c.y), align=TextEntityAlignment.MIDDLE_CENTER)
         dx += s.w + 500

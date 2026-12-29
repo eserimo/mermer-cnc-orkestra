@@ -105,7 +105,9 @@ def _panel(metin):
 
 def test_panel_yok_yalniz_o_duvari_kaldirir():
     _, once, _ = _panel(PANEL); durum, sonra, _ = _panel(PANEL + "panel yok: 3-4")
-    assert durum == "hazir" and [p for p in once if p not in sonra] == [("Duvar 3-4 paneli", 652)] and len(sonra) == len(once) - 1
+    assert durum == "hazir" and [n for n, _ in once if n not in [m for m, _ in sonra]] == ["Duvar 3-4 paneli"] and len(sonra) == len(once) - 1
+    fark = [(n, w - dict(sonra)[n]) for n, w in once if n in dict(sonra) and dict(sonra)[n] != w]      # arka panel artık tek yandan dayanıyor (mimar 613 + 2874 kesmiş)
+    assert fark == [("Duvar 5-12 paneli 1/2", 11)] and [w for n, w in sonra if "5-12" in n] == [612, 2871]
 
 
 @pytest.mark.parametrize("satir, genislik", [("pencere: 15-21", None), ("pencere 1200 yer 15-21", 1200), ("pencere 1200 yer 13+1000", 1200)])

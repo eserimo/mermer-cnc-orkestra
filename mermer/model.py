@@ -18,13 +18,15 @@ class Part:
     not_: str = ""
     alin: list = field(default_factory=list)   # alınlı (45° gönye) kenarlar: LineString
     bekleyen: list = field(default_factory=list)   # yeri belli, kesim ölçüsü bilinmeyen boşluk: (tür, dolabın kapladığı alan)
+    yazilar: list = field(default_factory=list)    # kenar yazıları: ("alt" tezgaha oturan, "i33.3" cilalı kenar ve boyu cm, kenar LineString)
+    ad: str = ""                                   # parçanın yeri: 'pencere sol', '2. kat' gibi
 
     def normalized(self) -> "Part":
         minx, miny, *_ = self.outline.bounds
         t = lambda g: affinity.translate(g, -minx, -miny)
         return Part(self.id, self.tip, t(self.outline), [t(c) for c in self.cutouts],
                     self.kalinlik, self.damar_kilit, self.not_, [t(a) for a in self.alin],
-                    [(tur, t(g)) for tur, g in self.bekleyen])
+                    [(tur, t(g)) for tur, g in self.bekleyen], [(y, t(k)) for y, k in self.yazilar], self.ad)
 
     @property
     def w(self): b = self.outline.bounds; return b[2] - b[0]
