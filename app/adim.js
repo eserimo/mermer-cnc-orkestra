@@ -41,7 +41,7 @@ const adBas = (ad, alt) => `<div class="adbas" tabindex="-1"><b>${ad}</b><p>${al
 const adSor = ic => `<div class="eksik">${ic}</div>`;
 function adFark(e) {                                         // bu kenara özel yazılanlar
   const s = e.satir, l = [];
-  if (s.tasma) l.push(s.tasma.mm < 0 ? `${isBirimli(-s.tasma.mm)} içeri` : `${isBirimli(s.tasma.mm)} dışarı`);
+  if (s.tasma) l.push(isPayYazi(e));
   if (s.kenar_alin) l.push(`alın ${isBirimli(s.kenar_alin.mm)}`);
   if (s.ayak) l.push(`ayak ${isKisa(s.ayak.w)} × ${isBirimli(s.ayak.h)}`);
   if (s.uzat) l.push(`${isBirimli(s.uzat.mm)} boyunda`);
@@ -66,7 +66,7 @@ function adTezgah() {
   const kucuk = adKucukler(), farkli = adFarklar().filter(e => !kucuk.includes(e)), tasma = isAlan("g:on_tasma", "Ön taşma", g.on_tasma, {not: "pembe kenarlar, dolaptan dışarı"});
   if (E.on_tasma) o.push(adSor(`<p><b>Tezgahın önü dolaptan ne kadar taşacak?</b></p>${tasma}`));
   o.push(isBolum("Paylar", (E.on_tasma ? "" : tasma) + isAlan("g:duvar_payi", "Duvar payı", g.duvar_payi, {not: "yeşil kenarlar, duvardan içeri", ornek: isYaz(5)}) +
-    (farkli.length ? farkli.map(e => `<div class="oge"><span>Kenar ${e.ad}: ${adFark(e)}</span>${isDug({y: "kenar", ad: e.ad}, "Düzelt")}</div>`).join("") : "") + `<p class="mut">Bir kenar farklıysa çizimde ona tıklayıp kendi payını yazın.</p>`));
+    (farkli.length ? farkli.map(e => `<div class="oge"><span>Kenar ${e.ad}: ${adFark(e)}</span>${isDug({y: "kenar", ad: e.ad}, "Düzelt")}</div>`).join("") : "") + `<p class="mut">Bir kenar farklıysa çizimde ona tıklayıp kendi payını yazın. Duvara ya da dolaba dayanan uçta arkadan ve önden ayrı yazılır.</p>`));
   if (kucuk.length) o.push(isBolum("Kısa kenarlar", `<p class="mut">Çizimde tıklaması zor olanlar. Payı farklıysa buradan yazın.</p>` + kucuk.map(e =>
     `<div class="oge"><span>Kenar ${e.ad}, ${isBirimli(e.u)}: ${adFark(e) || `${adPay(e.pay)} (genel)`}</span>${isDug({y: "kenar", ad: e.ad}, adFark(e) ? "Düzelt" : "Payını yaz", false, `aria-label="Kenar ${e.ad} payı"`)}</div>`).join("")));
   return o.join("")

@@ -342,6 +342,18 @@ UZUN_PARCA = r"\buzun\s*parca\s*[:=]?\s*(?:(\d{2,3}(?:[.,]\d+)?)\s*cm\b|(\d{3,4}
 VARSAYILAN_AYAR = {"acik_uc": None, "uzatma": [], "dik_uc": [], "duvar_payi": None, "kalinlik_dus": 0.0, "kesik_sol": [], "kesik_alt": [], "pencere_sol": [], "davlumbaz_sol": None, "kenar_alin": [], "ayak": [], "ek_tezgah": [], "cila": [], "duvar_cizgi": [], "ek_parca": [], "parca_adi": "", "panel_var": [], "panel_kal": None, "ic_kose": 0.0, "pencere_gonye": False, "panel_mm": 0, "davlumbaz": None, "davlumbaz_eksik": False, "davlumbaz_kay": 0.0, "davlumbaz_ust": 500.0, "tas": "", "kalinlik_mm": None, "eviye_montaj": None, "panel_yok": [], "pencere": [], "kesik": [], "panel_h": {}, "panel_not_hatasi": [], "panel_boy": {}, "kenar_tasma": [], "serit_mm": None, "ek_serit": [], "uzun_parca": None, "tasma_hatasi": [], "arka_belli": False, "tasma_belli": False, "alin_kenar": None, "alin_mm": 40, "gonye_payi": 2, "cita_mm": 40, "on_tasma": 10, "plaka": None}
 
 
+# 'taşma 4-7: 0' kenarın tamamı, 'taşma 5-6: -4/-2' ilk sayı 5, ikinci sayı 6 ucunda. Ardından gelen sayı atlanmaz, satır okunamadı sayılır.
+_TS = r"([-–+]?\d+(?:[.,]\d+)?)(?:[ \t]*(mm|cm)\b)?"
+KENAR_TASMA = r"tasma[ \t]*(\d+)[ \t]*[-–][ \t]*(\d+)[ \t]*[:=][ \t]*" + _TS + r"(?:[ \t]*/[ \t]*" + _TS + r")?(?![ \t]*[/;&,+x×*]?[ \t]*[-–+]?\d)"
+
+
+def tasma_oku(m) -> tuple:
+    """KENAR_TASMA eşleşmesi: (nokta, nokta, mm ya da (mm, mm))."""
+    s = lambda v, b: float(v.replace("–", "-").replace(",", ".")) * (10 if b == "cm" else 1)
+    if m[5] is None: return m[1], m[2], s(m[3], m[4])
+    u = s(m[3], m[4] or m[6]), s(m[5], m[6] or m[4]); return m[1], m[2], u[0] if u[0] == u[1] else u
+
+
 def montaj_payi(uzunluk: float) -> float:
     return round(2 + uzunluk / 1300)
 
@@ -587,9 +599,9 @@ def not_ayarlari(metin: str) -> dict:
     for m in re.finditer(r"(?<!yan )panel\w*[ \t]*[:=]?[ \t]*\d[^\n]*", t):
         if not re.match(r"panel\w*[ \t]*" + A + r"[ \t]*[:=][ \t]*\d", m.group(0)) and not re.match(YUKSEKLIK, m.group(0)):
             ay["panel_not_hatasi"].append(f"Notta '{m.group(0).strip()}' okunamadı; 'panel 3-4: 700' ya da 'panel 5-12: 613+2874' gibi yazın")
-    ay["kenar_tasma"] = [(a, b, float(v.replace("–", "-").replace(",", "."))) for a, b, v in re.findall(r"tasma[ \t]*" + A + r"[ \t]*[:=][ \t]*([-–]?\d+(?:[.,]\d+)?)", t)]
+    ay["kenar_tasma"] = [tasma_oku(m) for m in re.finditer(KENAR_TASMA, t)]
     if len(re.findall(r"tasma[ \t]*\d+[ \t]*[-–][ \t]*\d+", t)) != len(ay["kenar_tasma"]):
-        ay["tasma_hatasi"] = ["Notta kenara özel taşma okunamadı; 'taşma 4-7: 0' gibi yazın"]
+        ay["tasma_hatasi"] = ["Notta kenara özel taşma okunamadı; 'taşma 4-7: 0', iki ucu farklıysa 'taşma 5-6: -4/-2' gibi yazın"]
     m = re.search(r"alin\s*serid\w*\s*(\d+(?:[.,]\d+)?)\s*(cm|mm)", t)
     if m: ay["serit_mm"] = float(m.group(1).replace(",", ".")) * (10 if m.group(2) == "cm" else 1)
     ay["ek_serit"] = [(int(n or 1), float(u), float(e.replace(",", "."))) for n, u, e in

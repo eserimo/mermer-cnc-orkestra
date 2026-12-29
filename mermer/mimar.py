@@ -282,10 +282,33 @@ def kontur_kur(P: list, N: list, teta: float, kapali: bool = False, dik_uc=()) -
     return Kontur(tum, poly, uyarilar, on_bulundu)
 
 
+def kaymis(kenarlar, otele=None):
+    """Payları uygulanmış kenar doğruları: (nokta, yön). Pay tek sayıysa kenar paralel kayar; (baş, son) ikilisiyse iki ucu ayrı kayar, kenar eğilir."""
+    o = otele or [0.0] * len(kenarlar); out = [((k.p[0] + k.d[1] * v, k.p[1] - k.d[0] * v), k.d) if not isinstance(v, tuple) else None for k, v in zip(kenarlar, o)]
+    if None in out:
+        ham = kose_noktalari(kenarlar)
+        for i, (k, v) in enumerate(zip(kenarlar, o)):
+            if out[i] is None:
+                a, b = ((q[0] + k.d[1] * u, q[1] - k.d[0] * u) for q, u in zip((ham[i], ham[(i + 1) % len(ham)]), v)); L = math.dist(a, b)
+                out[i] = (a, ((b[0] - a[0]) / L, (b[1] - a[1]) / L) if L > 1 else k.d)
+    return out
+
+
+def sirada(e: Kenar, nok: dict, a: str, b: str) -> bool:
+    """Kenarın gidiş yönünde a noktası b'den önce mi geliyor."""
+    return a not in nok or b not in nok or (nok[b][0] - nok[a][0]) * e.d[0] + (nok[b][1] - nok[a][1]) * e.d[1] >= 0
+
+
+def pay_yeri(kenarlar, i, v, m) -> float:
+    """i. kenarın m hizasındaki payı (mm)."""
+    if not isinstance(v, tuple): return v
+    ham = kose_noktalari(kenarlar); a, b, d = ham[i], ham[(i + 1) % len(ham)], kenarlar[i].d
+    return v[0] + (v[1] - v[0]) * ((m[0] - a[0]) * d[0] + (m[1] - a[1]) * d[1]) / max(1.0, math.dist(a, b))
+
+
 def kose_noktalari(kenarlar, otele=None):
     """Kenar doğrularının köşeleri: i. nokta = (i-1). kenar ile i. kenarın kesişimi. otele: dışa kayma (mm) listesi."""
-    o = otele or [0.0] * len(kenarlar)
-    dg = [((k.p[0] + k.d[1] * v, k.p[1] - k.d[0] * v), k.d) for k, v in zip(kenarlar, o)]
+    dg = kaymis(kenarlar, otele)
     pts = []
     for i in range(len(kenarlar)):
         q = _kes(*dg[i - 1], *dg[i])
@@ -333,7 +356,7 @@ def _kol_boyu(poly, d):
 
 def koseden_bol(k: Kontur, otele: list, poly: Polygon):
     """Ön iç köşelerden ekler. Döner: (parçalar, ek çizgileri). poly: payları uygulanmış, boşluksuz kontur."""
-    ham = kose_noktalari(k.kenarlar); pay = kose_noktalari(k.kenarlar, otele)
+    pay, dogru = kose_noktalari(k.kenarlar, otele), kaymis(k.kenarlar, otele)
     on, duvar = ic_koseler(k, True), ic_koseler(k, False)
     m = len(k.kenarlar)
     # U: iki iç köşenin ortak kenarı (orta kol) her iki köşeyi alır
@@ -348,7 +371,7 @@ def koseden_bol(k: Kontur, otele: list, poly: Polygon):
     ekler = []
     for i in on:
         e, f = k.kenarlar[i - 1], k.kenarlar[i]
-        R0, R1 = ham[i], pay[i]
+        R1 = pay[i]
         if orta is not None and (abs(e.d[0] * orta.d[0] + e.d[1] * orta.d[1]) > 0.9):
             alan_kenar, diger, di = e, f, i
         elif orta is not None:
@@ -358,12 +381,9 @@ def koseden_bol(k: Kontur, otele: list, poly: Polygon):
         else:
             alan_kenar, diger, di = f, e, i - 1
         # köşeyi alan kolun ön çizgisi, köşeden duvara doğru uzatılır
-        yon = alan_kenar.d if alan_kenar is e else (-alan_kenar.d[0], -alan_kenar.d[1])
-        geri = otele[(i - 1 if alan_kenar is e else i) % m] - EK_BASAMAK
-        R0 = (R0[0] + alan_kenar.d[1] * geri, R0[1] - alan_kenar.d[0] * geri)
-        v = otele[di % m]
-        dp = (diger.p[0] + diger.d[1] * v, diger.p[1] - diger.d[0] * v)
-        Q = _kes(R0, yon, dp, diger.d)
+        (p, d), diger_dogru = dogru[(i - 1 if alan_kenar is e else i) % m], dogru[di % m]
+        yon = d if alan_kenar is e else (-d[0], -d[1])
+        Q = _kes((p[0] - d[1] * EK_BASAMAK, p[1] + d[0] * EK_BASAMAK), yon, *diger_dogru)
         uzak = (Q[0] + yon[0] * 5000, Q[1] + yon[1] * 5000)
         ic = LineString([(Q[0] + yon[0], Q[1] + yon[1]), uzak]).intersection(poly)
         if ic.is_empty:

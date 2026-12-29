@@ -450,7 +450,9 @@ def _kenarlari_uygula_yeni(L: LeicaOlcu, ay: dict) -> list[tuple]:
         pay = [ay["on_tasma"] if e.on else -((DUVAR_PAYI if dp is None else dp) if e.basamak else _duvar_payi(ko.kenarlar, i, dict(zip(N, P)), dp)) for i, e in enumerate(ko.kenarlar)]
         for x, y_, v in ay["kenar_tasma"]:                    # kenara özel taşma (eksi: içeri)
             hedefler = [i for i, e in enumerate(ko.kenarlar) if x in e.adlar and y_ in e.adlar]
-            for i in hedefler: pay[i] = v
+            if isinstance(v, tuple): hedefler = [i for i in hedefler if not ko.kenarlar[i].basamak] or hedefler
+            for i in hedefler:
+                pay[i] = v if not isinstance(v, tuple) or M.sirada(ko.kenarlar[i], dict(zip(N, P)), x, y_) else v[::-1]
             if hedefler: ozel.add((x, y_))
         pts = M.kose_noktalari(ko.kenarlar, pay)
         poly = Polygon(pts)
@@ -475,9 +477,11 @@ def _kenarlari_uygula_yeni(L: LeicaOlcu, ay: dict) -> list[tuple]:
         sorular.append({"soru": "Ön taşma kaç mm? (Eski işlerde 6, 10, 20, 25 ve 30 oldu; parça boyunu da etkiler.)", "oneri": "ön taşma 20"})
     bul += [("kritik", f"{s['soru']} Nota yazın, ör. '{s['oneri']}'") for s in sorular]
     bul += [("kritik", m) for m in ay["tasma_hatasi"]]
-    for x, y_, _ in ay["kenar_tasma"]:
+    for x, y_, pay_ in ay["kenar_tasma"]:
         if (x, y_) not in ozel:
             bul.append(("kritik", f"Notta 'taşma {x}-{y_}' bir kenara denk gelmiyor; aynı kenardaki iki noktayı yazın"))
+        elif isinstance(pay_, tuple):
+            bul.append(("bilgi", f"Kenar {x}-{y_} iki ucunda farklı: " + ", ".join(f"nokta {n} ucunda {abs(v):g} mm {'içeri' if v < 0 else 'dışarı'}" for n, v in zip((x, y_), pay_)) + " (not)"))
     n_alin = sum(e[2] == "alin" for tt in L.kenarlar for e in tt)
     dp = ay["duvar_payi"]
     bul.append(("bilgi", f"{n_alin} alın kenarı {ay['on_tasma']:g} mm dışa taşırıldı, " + ("duvar kenarları 5 mm, yan duvara dayanan uçlar 2 mm içeri çekildi" if dp is None else f"duvar kenarları ve uçlar {dp:g} mm içeri çekildi (not)")))
@@ -791,7 +795,7 @@ def _bosluk_koy(L, t, k, e, m, yazi, kenarda, yon=None):
     if e.on and uz(arka) < 2: on, arka = sorted((c0, c1), key=ileri)                          # yarımada: iki yan da açık, ön adı geçen kenardır
     if kose := kenarda and e.on and min(ileri(c0), ileri(c1)) < -400:
         # köşe: kenarın hizasında taş bitmiyor, kesit öbür kol boyunca uzanıyor; dolabın önü yine bu kenarın uzantısıdır
-        i = next(i for i, x in enumerate(L.konturlar[k].kenarlar) if x is e); pay = L.paylar[k][i] if L.paylar[k] else 0.0
+        i = next(i for i, x in enumerate(L.konturlar[k].kenarlar) if x is e); pay = M.pay_yeri(L.konturlar[k].kenarlar, i, L.paylar[k][i], m) if L.paylar[k] else 0.0
         on, arka = (m[0] + e.d[1] * pay, m[1] - e.d[0] * pay), max(c0, c1, key=ileri)
     elif yon is None and (y := _onundeki(L, k, e, on)) is not e.d: return _bosluk_koy(L, t, k, e, m, yazi, kenarda, y)
     der = math.dist(on, arka); u = ((arka[0] - on[0]) / der, (arka[1] - on[1]) / der)

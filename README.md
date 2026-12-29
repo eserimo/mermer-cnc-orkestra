@@ -3,7 +3,7 @@
 Amaç: mermer atölyesinde mimarın yaptığı işi (ölçüyü çizime çevirmek, parçaları plakaya yerleştirmek,
 CNC'ye dosya hazırlamak) otomatikleştirmek ve plakadan en yüksek verimi almak.
 
-**Uygulamayı ilk kez mi kullanıyorsunuz?** Ekran görüntülü kılavuz: [Mermer AI nasıl çalışır? (PDF, 8 sayfa)](docs/Mermer_AI_kilavuzu.pdf)
+**Uygulamayı ilk kez mi kullanıyorsunuz?** Ekran görüntülü kılavuz: [Mermer AI nasıl çalışır? (PDF, 8 sayfa)](docs/Mermer_AI_kilavuzu.pdf). Hangi kutuya ne yazılacağı, örneklerle: [Nereye ne yazılır? (PDF, 6 sayfa)](docs/Mermer_AI_nereye_ne_yazilir.pdf)
 
 ## Kurulum
 
@@ -92,6 +92,7 @@ Not elle yazılmak zorunda değildir. Lazer çizimi seçilince ekranda açılır
 2. **Yeşil** kenar duvara dayanır (içeri), **pembe** kenar açıktadır (dışarı, alınlı), **turuncu kesik** uç henüz seçilmemiştir.
 3. **+ Eviye / + Ocak:** düğmeye basılır, çizimde yerine tıklanır, ölçüsü seçilir. Sürükleyerek ya da "Soldan / Sağdan" ölçüsü yazılarak düzeltilir. Kesim önündeki kenara paralel açılır; taş kenarına ya da başka kesime 40 mm'den yakın yere konmaz. Hazır ölçüler yalnız kolaylıktır, modelin kağıdındaki kesim ölçüsü esastır. Yer, dolabın başı ve eniyle ya da lazer noktasıyla da yazılabilir. **"Önden"** boşsa derinliği kural belirler (ocak ve üstten eviye ortada, alttan eviye önden 105 mm); yazılırsa taşın bitmiş ön kenarından kesime o kadar kalır (notta `önden 50`). Yarımadada iki yan da açıktır: ön, notta adı geçen kenardır.
    Yeşil kenara tıklanınca panel, priz, pencere, kertik, davlumbaz ve cilalı kenar eklenir. **Duvarlar** adımı köşe dönüşlerini de listeler, her panelin boyunu ve 45° ucunu yazar. Seçili kenarda SOL ve SAĞ yazar; "soldan" ölçüsü o uçtan başlar.
+   Dolaba ya da duvara dayanan yan kenarda **Pay → İçeri** seçilince arkadan ve önden ayrı yazılır (atölyede arkadan 4, önden 2 mm); öteki kenarlarda "İki ucu farklı" düğmesiyle.
    Lazerin ölçmediği parça (ada, pencere çevresi, yan panel) **Taş ve ekler** adımında **+ Ek parça** ile çizilir: boyu, eni, 45° ve cilalı kenarları, deliği, köşe kesiği, kenar oyuğu ve adı seçilir; küçük çizimi yanında görünür.
 4. Ölçüler cm ya da mm girilir (sağ üstteki düğme); nota motorun birimiyle yazılır. Yanlış seçim "Geri al" ile döner.
 5. Tekerlek (dokunmatik yüzeyde iki parmak) ya da `+` / `−` yakınlaştırır, sürüklemek kaydırır, "Sığdır" çizimin tamamına döner. Fare neyin üstündeyse adı çizimin üstünde yazar ve o yer kalınlaşır; tıklama onu seçer. Yarım kalmış eviye, priz gibi bir form çizime ya da "+ Eviye"ye basınca silinmez.

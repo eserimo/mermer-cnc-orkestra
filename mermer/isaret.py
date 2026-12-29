@@ -43,7 +43,7 @@ def satir_oku(satir: str) -> dict | None:
     if g := m(r"panel\w* ?var ?[:=]? ?" + LISTE): return {"tur": "panel_var", "liste": _cift(g[1])}
     if g := m(r"isaret nokta\w* ?[:=] ?" + LISTE): return {"tur": "isaret", "liste": _cift(g[1])}
     if g := m(r"kenar nokta\w* ?[:=] ?" + LISTE): return {"tur": "kenar_nokta", "liste": _cift(g[1])}
-    if g := m(r"tasma " + A + r" ?[:=] ?([-–]?\d+(?:[.,]\d+)?)(?: ?mm)?"): return {"tur": "tasma", "k": (g[1], g[2]), "mm": _mm(g[3])}
+    if g := m(K.KENAR_TASMA): a, b, v = K.tasma_oku(g); return {"tur": "tasma", "k": (a, b), "mm": v}      # iki ucu farklıysa (a ucu, b ucu)
     if g := m(r"alin " + A + r" ?[:=] ?" + S + B): return {"tur": "kenar_alin", "k": (g[1], g[2]), "mm": _mm(g[3], g[4])}
     if g := m(r"ayak " + A + r" ?[:=]? ?" + S + X + S): return {"tur": "ayak", "k": (g[1], g[2]), "w": _mm(g[3]), "h": _mm(g[4])}
     if g := m(r"uzat\w* ?[:=]? ?" + A + r" ?[:=]? ?" + SI): return {"tur": "uzat", "k": (g[1], g[2]), "mm": _mm(g[3])}
@@ -114,7 +114,7 @@ def satir_yaz(d: dict) -> str:
     if t == "panel_var": return "panel var: " + _li(d["liste"])
     if t == "isaret": return "işaret noktaları: " + _li(d["liste"])
     if t == "kenar_nokta": return "kenar noktaları: " + _li(d["liste"])
-    if t == "tasma": return f"taşma {k}: {_s(d['mm'])}"
+    if t == "tasma": return f"taşma {k}: " + ("/".join(map(_s, d["mm"])) if isinstance(d["mm"], tuple) else _s(d["mm"]))
     if t == "kenar_alin": return f"alın {k}: {_s(d['mm'])} mm"
     if t == "ayak": return f"ayak {k}: {_s(d['w'])}x{_s(d['h'])}"
     if t == "uzat": return f"uzat {k}: {_s(d['mm'], 0)}"
@@ -261,6 +261,14 @@ def _icinde(k, adlar) -> bool:
     return sum(n.isdigit() and (i <= int(n) <= j if i <= j else (int(n) >= i or int(n) <= j)) for n in adlar) >= 2
 
 
+def _pay_uclari(kenarlar, i, otomu, boy) -> list | None:
+    """Yan kenarın [arka ucu, ön ucu] (0: kenarın başı, 1: sonu). Yan kenar: yalnız bir ucunda ön kenar var. Değilse None: uçlar sol / sağ diye sorulur."""
+    e, n = kenarlar[i], len(kenarlar); once, sonra = kenarlar[i - 1], kenarlar[(i + 1) % n]
+    if e.basamak or otomu(e): return None
+    onde = otomu if any(map(otomu, kenarlar)) else lambda x: x.on and not e.on and (x.basamak or boy[kenarlar.index(x)] > boy[i])      # ön ölçüden bulunamadıysa uzun ön kenara bağlı kısa kenar
+    return None if onde(once) == onde(sonra) else [1, 0] if onde(once) else [0, 1]
+
+
 def _kenarlar(L, oto) -> list[dict]:
     out = []
     for k, ko in enumerate(L.konturlar):
@@ -269,12 +277,19 @@ def _kenarlar(L, oto) -> list[dict]:
         for i, e in enumerate(ko.kenarlar):
             s = _sirali(e.adlar[1:-1] if e.basamak else e.adlar, N); a, b = pts[i], pts[(i + 1) % n]
             komsu = ko.kenarlar[i - 1].on or ko.kenarlar[(i + 1) % n].on
-            otomu = lambda x: any(frozenset(c) in oto for c in zip(x.adlar, x.adlar[1:]))
+            otomu = lambda x: any(frozenset(c) in oto for c in zip(x.adlar, x.adlar[1:])); pay = L.paylar[k][i] if L.paylar[k] else 0.0
             out.append({"ad": f"{s[0]}-{s[-1]}" if len(s) > 1 else "", "adlar": s, "tezgah": k + 1, "a": a, "b": b, "u": math.dist(a, b),
                         "ham_u": math.dist(ham[i], ham[(i + 1) % n]), "on": bool(e.on), "basamak": e.basamak, "uc": not e.on and not e.basamak and komsu,
-                        "oto": otomu(e), "uc0": not e.basamak and not otomu(e) and (otomu(ko.kenarlar[i - 1]) or otomu(ko.kenarlar[(i + 1) % n])), "pay": L.paylar[k][i] if L.paylar[k] else 0.0,
+                        "oto": otomu(e), "uc0": not e.basamak and not otomu(e) and (otomu(ko.kenarlar[i - 1]) or otomu(ko.kenarlar[(i + 1) % n])), "pay": sum(pay) / 2 if isinstance(pay, tuple) else pay,
+                        "pay_uc": _pay_uclari(ko.kenarlar, i, otomu, [math.dist(p, q) for p, q in zip(ham, ham[1:] + ham[:1])]), "ters": len(s) > 1 and not M.sirada(e, dict(zip(N, L.ham[k][0])), s[0], s[-1]),
                         "sec": len(s) > 1, "tam": (tm := _sirali(e.adlar, N)), "tad": f"{tm[0]}-{tm[-1]}" if len(tm) > 1 else ""})                 # basamakta yalnız kendi noktaları; ona sadece taşma yazılır
     return out
+
+
+def _tasma_uclari(d, e, L) -> list:
+    """Kenara özel pay, ekran için hep [kenarın başındaki, sonundaki] mm."""
+    v = d["mm"] if isinstance(d["mm"], tuple) else (d["mm"],) * 2; P, N = L.ham[e["tezgah"] - 1]
+    return list(v if M.sirada(M.Kenar("", 1, e["a"], (e["b"][0] - e["a"][0], e["b"][1] - e["a"][1])), dict(zip(N, P)), *d["k"]) else v[::-1])
 
 
 PANELIN = ("panel_yok", "panel_h", "panel_boy", "cila")       # basamağa da (köşe dönüşü) yazılabilen panel bilgileri
@@ -348,7 +363,7 @@ def durum(yol: str, metin: str) -> dict:
         if d.get("k"):
             e = _sahibi(d["k"], kenarlar)
             d["kenar"] = e["ad"] or e["tad"] if e else None
-            if e and d["tur"] in ("tasma", "kenar_alin", "ayak", "uzat", "dik", "panel_h", "panel_boy", "cila"): e["satir"][d["tur"]] = d
+            if e and d["tur"] in ("tasma", "kenar_alin", "ayak", "uzat", "dik", "panel_h", "panel_boy", "cila"): e["satir"][d["tur"]] = d if d["tur"] != "tasma" else {**d, "mm": _tasma_uclari(d, e, L)}
         if d["tur"] in ("eviye", "ocak", "priz", "pencere", "kertik", "davlumbaz", "ek_tezgah", "ek_parca") or (d.get("k") and not d["kenar"]):
             ogeler.append({**d, "yazi": _govde(s)})
     ev, oc = K.bosluk_belirtilmis(temiz); isaret, kenar_no = K.not_noktalari(temiz)
@@ -583,7 +598,10 @@ def uygula(yol: str, metin: str, islem: dict) -> str:
         metin = _at(metin, e, (alan,))
         if v is None or v is False: return metin
         d = {"tur": alan, "k": k}
-        if alan == "tasma": d["mm"] = _sayi(v, "Taşma", -600, 600)
+        if alan == "tasma":                                       # tek sayı ya da [kenarın başındaki, sonundaki]
+            u = [_sayi(x, "Taşma", -600, 600) for x in (v if isinstance(v, (list, tuple)) else [v])]
+            if len(u) == 2 and u[0] != u[1] and e["basamak"]: raise ValueError("Bu kısa kenara tek pay yazılır")
+            d["mm"] = u[0] if len(set(u)) == 1 else tuple(u[::-1] if e["ters"] else u)
         elif alan == "kenar_alin": d["mm"] = _sayi(v, "Alın yüksekliği", 10, 1500)
         elif alan == "uzat": d["mm"] = _sayi(v, "Uzatma", 1, 3000, True)
         elif alan == "ayak": d.update(w=_sayi(v.get("w"), "Ayak eni", 20, 2500), h=_sayi(v.get("h"), "Ayak boyu", 100, 2500))

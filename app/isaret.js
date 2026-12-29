@@ -267,6 +267,22 @@ function isNoktaForm(n) {
     isGizli("Köşede eğik duvar var", `<p class="mut">Tezgahın köşesini kısa, eğik bir duvar kesiyorsa o duvarın iki noktasını seçin; köşe bu çizgide biter.</p>` + isSeg("Eğik duvarın noktaları", egik.map(([a, b]) => isDug({y: "egik", k: [a, b], v: !var_(a, b)}, `${esc(a)}-${esc(b)}`, var_(a, b)))), egik.some(k => var_(...k)))
 }
 const isYerDug = t => IS.d.yerler.map(y => isDug({y: "yeni", tur: t, yer: y}, `İşaretli yere koy (${y})`)).join("");
+// kenarın iki ucu: [ad, nerede, sıra] (sıra 0: kenarın başı, 1: sonu). Yan kenarda arka ve ön, ötekilerde çizimde yazan SOL ve SAĞ.
+function isPayUc(e) {
+  if (e.pay_uc) return [["Arkadan", "duvar tarafı", e.pay_uc[0]], ["Önden", "mutfak tarafı", e.pay_uc[1]]];
+  const u = p => Math.hypot(e.sol[0] - p[0], e.sol[1] - p[1]), s = u(e.a) <= u(e.b) ? 0 : 1; return [["Sol uçta", "çizimdeki SOL", s], ["Sağ uçta", "çizimdeki SAĞ", 1 - s]]
+}
+function isPayYazi(e) {                                     // bu kenara özel pay, yazıyla
+  const m = e.satir.tasma.mm, b = v => `${isYaz(Math.abs(v))} ${IS.birim}`, y = v => v < 0 ? "içeri" : "dışarı"; if (m[0] === m[1]) return `${b(m[0])} ${y(m[0])}`;
+  const l = isPayUc(e).map(([ad, , i]) => [ad.toLocaleLowerCase("tr"), m[i]]), tek = m[0] * m[1] >= 0;
+  return l.map(([ad, v]) => `${ad} ${b(v)}${tek ? "" : " " + y(v)}`).join(", ") + (tek ? " " + y(m[0] + m[1]) : "")
+}
+const isPayYon = e => IS.tasma || (e.satir.tasma ? (e.satir.tasma.mm[0] + e.satir.tasma.mm[1] < 0 ? "ic" : "dis") : "genel");
+function isPayAlan(e, yon) {
+  const m = e.satir.tasma && e.satir.tasma.mm, v = i => m && (m[0] + m[1] < 0) === (yon === "ic") ? (yon === "ic" ? -m[i] : m[i]) : null, ad = yon === "dis" ? "Dışarı" : "İçeri";
+  if (e.basamak || !e.pay_uc && IS.cift !== e.ad && !(m && m[0] !== m[1])) return isAlan("k:tasma", ad, v(0), {not: "yalnız bu kenar"}) + (e.basamak ? "" : `<div class="ekle">${isDug({y: "cift"}, "İki ucu farklı")}</div>`);
+  return isPayUc(e).map(([uc, yer, i]) => isAlan("k:pay_" + i, `${uc} ${ad.toLocaleLowerCase("tr")}`, v(i), {not: yer})).join("") + `<p class="mut">Tek kutuyu doldurursanız öbür uç da aynı olur.${IS.birim === "cm" ? " 4 mm için 0,4 yazın." : ""}</p>`
+}
 function isKenarForm(e) {
   const d = IS.d, g = d.genel, o = [isBaslik("Kenar " + e.ad, `${isTur(e)} · lazer ${isBirimli(e.ham_u)}, kesim ${isBirimli(e.u)}`)];
   if (IS.form) return o[0] + isOgeForm();
@@ -274,8 +290,8 @@ function isKenarForm(e) {
     const cevapsiz = d.uclar_belli ? [] : d.kenarlar.filter(x => x.uc && x.sec).map(x => x.ad);
     o.push(isBolum("Bu kenar nereye bakıyor?", cevapsiz.length ? isUcSor([...new Set([e.ad, ...cevapsiz])]) : isSeg("Kenar türü", [isDug({y: "tur", v: false}, "Duvara / dolaba", !e.on && (d.uclar_belli || !e.uc)), isDug({y: "tur", v: true}, "Açıkta (alınlı)", e.on)])))
   }
-  const t = e.satir.tasma, genel = e.on || e.basamak && e.pay > 0 ? `${isBirimli(g.on_tasma ?? 10)} dışarı` : g.duvar_payi != null ? `${isBirimli(g.duvar_payi)} içeri` : "kendiliğinden", yon = IS.tasma || (t ? (t.mm < 0 ? "ic" : "dis") : "genel");
-  o.push(isBolum("Pay", isSeg("Pay", [isDug({y: "tasma", v: "genel"}, `Genel: ${genel}`, yon === "genel"), isDug({y: "tasma", v: "dis"}, "Dışarı +", yon === "dis"), isDug({y: "tasma", v: "ic"}, "İçeri −", yon === "ic")]) + (yon === "genel" ? "" : isAlan("k:tasma", yon === "dis" ? "Dışarı" : "İçeri", t && (t.mm < 0) === (yon === "ic") ? Math.abs(t.mm) : null, {not: "yalnız bu kenar"}))));
+  const genel = e.on || e.basamak && e.pay > 0 ? `${isBirimli(g.on_tasma ?? 10)} dışarı` : g.duvar_payi != null ? `${isBirimli(g.duvar_payi)} içeri` : "kendiliğinden", yon = isPayYon(e);
+  o.push(isBolum("Pay", isSeg("Pay", [isDug({y: "tasma", v: "genel"}, `Genel: ${genel}`, yon === "genel"), isDug({y: "tasma", v: "dis"}, "Dışarı +", yon === "dis"), isDug({y: "tasma", v: "ic"}, "İçeri −", yon === "ic")]) + (yon === "genel" ? "" : isPayAlan(e, yon))));
   if (e.basamak) return o.concat(isPanelBolum(e)).join("");
   const l = d.ogeler.filter(x => x.kenar === e.ad && AD[x.tur]), uzat = isAlan("k:uzat", "Ölçüden uzun yap", e.satir.uzat && e.satir.uzat.mm);
   if (e.on) {
@@ -378,7 +394,7 @@ function isUyar(m) { IS.hata = m; const h = $("ishata"); h.textContent = m; h.cl
 async function isYap(a) {
   if (a.y.startsWith("bs-")) return bsYap(a);
   const e = IS.sec && IS.sec.t === "kenar" && isKenar(IS.sec.ad), k = (alan, deger) => isGonder({is: "kenar", kenar: e.ad, alan, deger});
-  if (a.y !== "tasma") IS.tasma = null; if (a.y !== "arka") IS.arka = null;
+  if (a.y !== "tasma" && a.y !== "cift") IS.tasma = null; if (a.y !== "arka") IS.arka = null;
   switch (a.y) {
     case "genel": return isYarimForm() || isSec(null);
     case "adim": return adGit(a.i);
@@ -397,7 +413,8 @@ async function isYap(a) {
     }
     case "tur": return isGonder({is: "uclar", secim: {[e.ad]: a.v}});
     case "kismi": return isGonder({is: "kismi", kenar: e.ad, bas: $("kbas").value, son: $("kson").value});
-    case "tasma": if (a.v === "genel") { IS.tasma = null; return e.satir.tasma ? k("tasma", null) : isForm() } IS.tasma = a.v; isForm(); return $("isform").querySelector('[data-f="k:tasma"]').focus();
+    case "tasma": if (a.v === "genel") { IS.tasma = null; return e.satir.tasma ? k("tasma", null) : isForm() } IS.tasma = a.v; isForm(); return $("isform").querySelector('[data-f="k:tasma"],[data-f^="k:pay_"]').focus();
+    case "cift": { IS.tasma = isPayYon(e); IS.cift = e.ad; isForm(); return $("isform").querySelector('[data-f^="k:pay_"]').focus() }
     case "panel": return k("panel_yok", a.v);
     case "dik": return k("dik", a.v || null);
     case "cila": return isCila(e.ad, {[a.a]: !(e.satir.cila || {})[a.a], ...(a.a === "ust_tam" ? {ust: 0, ust_sag: 0} : {})});
@@ -433,7 +450,10 @@ async function isAlanYaz(f, ham) {
     if (a === "plaka_w" || a === "plaka_h") { const w = al("g:plaka_w"), h = al("g:plaka_h"), f = ["plaka_w", "plaka_h"]; return w == null && h == null ? g("plaka", null, ...f) : w == null || h == null ? null : g("plaka", [w, h], ...f) }
     return g(a, v, a)
   }
-  if (a === "tasma") { const yon = IS.tasma || (e.satir.tasma.mm < 0 ? "ic" : "dis"); if (await k("tasma", v == null ? null : yon === "ic" ? -v : v, a)) { IS.tasma = null; isForm() } return }
+  if (a === "tasma" || a.startsWith("pay_")) {
+    const yon = isPayYon(e) === "ic" ? -1 : 1, [x, z] = a === "tasma" ? [v, v] : [al("k:pay_0"), al("k:pay_1")], bos = x == null && z == null;
+    if (await k("tasma", bos ? null : [(x ?? z) * yon, (z ?? x) * yon], ...(a === "tasma" ? [a] : ["pay_0", "pay_1"]))) { IS.tasma = null; isForm() } return
+  }
   if (a === "ayak_w" || a === "ayak_h") { const w = al("k:ayak_w"), h = al("k:ayak_h"), f = ["ayak_w", "ayak_h"]; return w == null && h == null ? k("ayak", null, ...f) : w == null || h == null ? null : k("ayak", {w, h}, ...f) }
   if (a === "h_sol" || a === "h_sag") { const sol = al("k:h_sol"), sag = al("k:h_sag"), f = ["h_sol", "h_sag"]; return sol == null && sag == null ? k("panel_h", null, ...f) : k("panel_h", {sol: sol ?? sag, sag: sag ?? sol}, ...f) }
   if (a === "boylar") { const l = ham.split("+").map(isOku).filter(x => x != null); return l.some(Number.isNaN) ? isUyar("Panel boylarını 61,3 + 287,4 gibi yazın") : k("panel_boy", l.length ? l : null, a) }
