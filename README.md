@@ -105,10 +105,11 @@ kapatılıp işaretlenir, sivri köşe / ince boğaz bulunur, plakadan büyük L
 ek boyuyla bölünür ve `tezgah_plani.dxf` mimarın katman düzeninde (0, 45, DIMENS, LEICA_*) lazer noktalarının üstüne çizilir.
 Final çizimin yanındaki **DWG indir** ikisini tek dosyada verir (`mermer/dwg.py`): solda ölçülü plan, sağda plakalara dizilmiş final, AutoCAD 2018 biçiminde.
 
-### Kayıtlı işler
+### İş kütüphanesi
 
 Lazer çizimi seçilince iş açılır; not her değişiklikten sonra kendiliğinden kaydedilir (`app/kayit.py`, `veri/kayitlar/`). Sayfa yenilenince son iş
-kaldığı yerden gelir, eskiler sol üstteki **Kayıtlı işler** listesinden açılır; hazırlanmış final çizimi de oradadır, not sonradan değiştiyse "eski" yazar.
+kaldığı yerden gelir, eskiler sağ üstteki **İş kütüphanesi**'nden açılır: her işin küçük resmi, tarihleri ve final durumu görünür, adla aranır. Hazırlanmış final çizimi iş açılınca
+yeniden indirilebilir; not sonradan değiştiyse "Final eski" yazar.
 Aynı iş iki ekranda açıksa biri öbürünün üstüne yazmaz, sorar. Silinen iş yok edilmez, `veri/silinen/` klasörüne taşınır. `veri/` depoya girmez; yedeğini siz alın.
 
 ## Mimar kuralları ve doğrulama
